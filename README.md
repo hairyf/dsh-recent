@@ -8,15 +8,22 @@
 [![JSDocs][jsdocs-src]][jsdocs-href]
 [![License][license-src]][license-href]
 
-在 DeepSeek Harness 工作区会话列表下方添加 **Recent** 分组，快速打开最近活动的会话。
+在 DeepSeek Harness 侧栏的「工作区」顶部添加 **最近活动（Recent）** 分组，跨工作区快速打开最近使用的会话。
+
+<img src="./docs/screenshots/recent-zh.png" alt="最近活动分组：置顶会话、悬停操作与展开其余会话" width="350">
 </div>
 
 ## 📦 安装
 
-需要官方 DSH **`0.2.2-rc.1`** 或更高版本，不支持旧版本。
+开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-- 尚未发布到 npm，上方包信息徽章在发布前可能没有数据。
-- 从源码构建本地插件包后安装：
+在「插件」页添加 npm 包 `dsh-recent`，或使用命令行安装到 `web` profile：
+
+```sh
+dsh plugin --profile web add dsh-recent@0.1.0
+```
+
+也可以从源码构建本地插件包后安装：
 
 ```sh
 pnpm install --frozen-lockfile
@@ -25,16 +32,20 @@ pnpm pack
 ```
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.0.0.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
 ```
 
-- 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **设置 → 插件** 中查看或停用，插件 ID 为 `dsh-recent`。
-- 构建使用 Node.js `>=24.9.0`（官方 DSH CLI 的 `engines` 要求）与 pnpm `11.15.1`。
+- 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **插件** 页中查看或停用，插件 ID 为 `dsh-recent`。
+- 构建使用 Node.js `^24.22.3 || >=26.13.1`（官方 DSH CLI 的 `engines` 要求）与 pnpm `11.15.1`。
 
 ## ✨ 特性
 
-- 🕒 **最近会话**：按官方 `updatedAt` 降序展示最多 10 个主会话，排除空白、归档与子会话。
-- 🔗 **原生联动**：与侧边栏双向同步悬停、键盘焦点与选中高亮，使用会话 ID 而非标题匹配。
+- 🕒 **最近会话**：默认显示 5 个主会话，点击「展开其余」可查看最多 10 个。按 `updatedAt` 降序排列，排除空白、归档与子会话。分组折叠和列表展开状态会分别记住。
+- **工作区操作**：点击「最近活动」折叠或展开。悬停或聚焦标题行可使用「… → 隐藏其他工作区」，再次选择可恢复；「新会话」沿用 DSH 当前或最近的工作区。
+- **隐藏默认工作区**：默认开启，仅隐藏 DSH 自动创建的工作区分组，不按目录名称匹配。两个隐藏选项独立保存在当前浏览器中，不影响「最近活动」中的会话或搜索结果。
+- **原生搜索**：使用「工作区」标题旁的搜索按钮。输入关键词后由 DSH 显示统一搜索结果，清空后恢复「最近活动」和原先的显示状态。隐藏其他工作区不限制搜索范围。
+- **会话操作**：悬停显示「…」、归档和图钉。菜单与图钉仅在当前浏览器的最近 10 个会话内置顶，不影响原工作区。归档使用 DSH 的会话操作，会影响原会话。
+- **独立高亮**：鼠标移到哪一行就只高亮那一行，选中背景只显示在打开会话的列表里。
 - 🧭 **官方导航**：点击走官方 `uiWorkspace.openSession`，打开全局面板时取消高亮。
 - 🪶 **零冗余数据**：只映射官方会话目录，不复制、不移动会话，也不另存访问历史。
 - 🎨 **跟随主题**：复用官方状态圆点、图标、相对时间与 `--dsw-*` 变量，行高与间距对齐原生列表。
@@ -43,13 +54,22 @@ dsh plugin --profile web add ./dsh-recent-0.0.0.tgz
 ## 🛠️ 开发
 
 ```sh
+pnpm run dev:dsh            # 构建、监听源码并打开开发实例
+pnpm run dev:dsh --once     # 只构建一次，不监听
+pnpm run dev:dsh --no-open  # 不自动打开浏览器
+pnpm run dev:dsh --no-build # 复用 dist，不构建也不监听
+```
+
+默认用项目安装的 DSH CLI 在 `.cache/dsh` 中启动独立 `web` profile，端口 `3092`，以 `link:` 加载本仓库。可设置 `DSH_DEV_HOME`、`DSH_DEV_PROFILE`、`DSH_DEV_PORT`，以及 `DSH_DEV_CLI`（官方 `lib/bin.js` 的路径）和 `DSH_DEV_NODE`。请使用独立的数据目录，不要指向桌面端。
+
+```sh
 pnpm run lint --fix
 pnpm run typecheck
 pnpm run test -- --run
 pnpm run build
 ```
 
-端到端测试沿用 [starter-plugin](https://github.com/dsh-tauri/starter-plugin) 的 Vitest Browser + Playwright 模式：固定官方 DSH `0.2.2-rc.1`，打包安装插件，在临时 `DSH_HOME` 与随机端口启动实例，结束后清理。
+端到端测试沿用 [starter-plugin](https://github.com/dsh-tauri/starter-plugin) 的 Vitest Browser + Playwright 模式：固定官方 DSH `0.3.0-alpha.1`，打包安装插件，在临时 `DSH_HOME` 与随机端口启动实例，结束后清理。
 
 ```sh
 pnpm exec playwright install chromium

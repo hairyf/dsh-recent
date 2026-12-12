@@ -4,13 +4,15 @@ import type { RecentState } from './types'
 import { RECENT_LIMIT } from './constants'
 
 /** The catalog's durable activity time also seeds history after a client reload. */
-export function recentSessions({ list, workspace }: RecentState): SessionSummary[] {
+export function recentSessions({ list, workspace }: RecentState, pins: readonly SessionId[] = []): SessionSummary[] {
   const archived = new Set(workspace.archivedSessionIds)
+  const rank = new Map(pins.map((id, i) => [id, i]))
   return list.ids
     .map(id => list.byId[id])
-    .filter(row => row && !row.blank && !row.parentId && row.origin !== 'subagent' && !archived.has(row.id))
+    .filter(row => row && !row.blank && !row.parentId && row.origin !== 'subagent' && row.origin !== 'side' && !archived.has(row.id))
     .sort((a, b) => b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
     .slice(0, RECENT_LIMIT)
+    .sort((a, b) => (rank.get(a.id) ?? pins.length) - (rank.get(b.id) ?? pins.length))
 }
 
 export function selectedSession(list: RecentState['list'], panelActive: boolean): SessionId | undefined {

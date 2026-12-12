@@ -1,26 +1,36 @@
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { IWorkspaces, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SessionRowOwnerProps } from '@deepseek-ai/dsh-client-ui-workspace/client'
+import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { MENU_TARGET, ROOT_SLOT } from './constants'
 
-export interface RowLinks {
-  bind: (row: HTMLElement, id: SessionId) => () => void
-  select: (id: SessionId | undefined) => void
-  dispose: () => void
+declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
+  interface ContextMenuTargetMap {
+    [MENU_TARGET]: ContextMenuTargetMap['session']
+  }
 }
 
-export type RowMarkerProps = SessionRowOwnerProps & { links: RowLinks }
-export type RecentGroupProps = PropsRuntime<'shell.overlay'> & {
-  links: RowLinks
+export interface RecentPins {
+  getSnapshot: () => readonly SessionId[]
+  subscribe: (listener: () => void) => () => void
+  toggle: (id: SessionId) => void
+}
+
+export type RecentGroupProps = PropsRuntime<typeof ROOT_SLOT> & PropsRenderFactories & {
+  pins: RecentPins
+  menus: ContextMenus
   open: (id: SessionId) => void
+  start: () => void
+  resolveDefault: IWorkspaces['initializeDefault']
   locale: LocaleRuntime
 }
-export interface RecentRowProps {
+export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' | 'useContextMenu' | 'useSessionAccess' | 'renderFactorySlot'> & {
   row: SessionSummary
+  title: string
   selected: boolean
-  links: RowLinks
+  pinned: boolean
   open: (id: SessionId) => void
   state: 'warning' | 'ongoing' | 'done' | 'idle'
   status: string

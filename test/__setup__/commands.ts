@@ -83,12 +83,20 @@ export const getDshErrors: BrowserCommand<[], string[]> = async (context) => {
 }
 
 export interface RecentInspection {
+  position: boolean
+  matchingTitle: boolean
+  menuItems: string[]
+  searchRestored: boolean
+  started: boolean
   sessionIds: string[]
   titles: string[]
   collapsed: boolean
   expanded: boolean
-  selectionLinked: boolean
-  hoverLinked: boolean
+  independentSelection: boolean
+  independentHover: boolean
+  gap: number
+  savedExpansion: boolean
+  localPin: boolean
   styleTags: number
 }
 
@@ -99,38 +107,119 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
 
   const recent = page.getByRole('region', { name: 'Recent', exact: true })
   await recent.waitFor({ state: 'visible' })
+  const overflow = recent.getByRole('button', { name: 'Show 5 more sessions' })
+  await overflow.click()
   await page.waitForFunction(() => document.querySelectorAll('.dsh-recent-row').length === 10)
   const titles = await recent.locator('.dsh-recent-row .dsh-recent-title').allTextContents()
-  // Rows are identified by Session, not by title: a cold Session without a
-  // projection-cache entry falls back to its cwd basename in the official list.
+  // Cold sessions can share a fallback title; compare identities instead.
   const sessionIds = await recent.locator('.dsh-recent-row').evaluateAll(
     rows => rows.map(row => row.getAttribute('data-dsh-recent-session') ?? ''),
   )
   const header = recent.getByRole('button', { name: 'Recent', exact: true })
+  const workspaceTitle = page.getByText('Workspaces', { exact: true }).first()
+  const tree = page.locator('[role="tree"][aria-label="Sessions"]')
+  const typography = (element: Locator): Promise<string> => element.evaluate((node) => {
+    const style = getComputedStyle(node)
+    return [style.font, style.color, style.letterSpacing].join(';')
+  })
+  const matchingTitle = await typography(workspaceTitle) === await typography(recent.locator('.dsh-recent-toggle .dsh-recent-title'))
+  const titleBox = (await workspaceTitle.boundingBox())!
+  const box = (await recent.boundingBox())!
+  await page.mouse.move(0, 0)
+  const icon = (await header.locator('svg').first().boundingBox())!
+  const toggle = (await header.boundingBox())!
+  const position = titleBox.y + titleBox.height <= box.y && box.y + box.height + 4 === (await tree.boundingBox())!.y
+    && icon.width === 14 && icon.y + icon.height / 2 === toggle.y + toggle.height / 2
   await header.click()
+  await page.reload()
+  await header.waitFor()
+  await dismissModelOnboarding(page)
   const collapsed = await header.getAttribute('aria-expanded') === 'false'
     && !await recent.locator('.dsh-recent-row').first().isVisible()
   await header.click()
+  await recent.getByRole('button', { name: 'Show less' }).click()
+  await overflow.waitFor()
+  await page.reload()
+  await overflow.waitFor()
+  await dismissModelOnboarding(page)
+  const savedExpansion = await recent.locator('.dsh-recent-row').count() === 5
   const expanded = await header.getAttribute('aria-expanded') === 'true'
     && await recent.locator('.dsh-recent-row').first().isVisible()
 
-  const nativeRow = (id: string): Locator => page.locator(`[role="treeitem"][data-dsh-recent-session="${id}"]`)
+  const nativeRow = (id: string): Locator => tree.locator(`[role="treeitem"][data-row-key="session:${id}"]`)
+  const recentRow = (id: string): Locator => recent.locator(`[data-dsh-recent-session="${id}"]`)
+  const painted = (element: Locator): Promise<boolean> => element.evaluate(node => getComputedStyle(node).backgroundColor !== 'rgba(0, 0, 0, 0)')
+  const first = recentRow(sessionIds[0]!)
+  const second = recentRow(sessionIds[1]!)
+  const source = nativeRow(sessionIds[0]!)
+  await first.locator('.dsh-recent-open').click()
+  await first.locator('[aria-current="page"]').waitFor()
+  await source.waitFor()
+  await second.hover()
+  const firstBox = (await first.boundingBox())!
+  const gap = (await second.boundingBox())!.y - firstBox.y - firstBox.height
+  const recentSelected = await painted(first) && !await painted(source)
+  const color = (element: Locator): Promise<string> => element.evaluate(node => getComputedStyle(node).backgroundColor)
+  const independentHover = await painted(second) && !await painted(nativeRow(sessionIds[1]!)) && await color(first) !== await color(second)
+  await source.click()
+  await header.hover()
+  const independentSelection = recentSelected && !await painted(first) && await painted(source)
 
-  const first = recent.locator('.dsh-recent-row').first()
-  await first.click()
-  await page.waitForFunction(() => document.querySelector('.dsh-recent-row[aria-current="page"]'))
-  await nativeRow(sessionIds[0]!).waitFor({ state: 'visible' })
-  await page.waitForFunction(() => document.querySelector('[role="treeitem"][data-dsh-recent-selected]'))
-  const selectionLinked = await nativeRow(sessionIds[0]!).getAttribute('data-dsh-recent-selected') !== null
-    && await nativeRow(sessionIds[0]!).getAttribute('aria-selected') === 'true'
-    && await first.getAttribute('aria-current') === 'page'
-  // Hover a different Session so the clicked row's focus cannot satisfy this check.
-  const second = recent.locator('.dsh-recent-row').nth(1)
-  await nativeRow(sessionIds[1]!).hover()
-  const hoverLinked = await second.getAttribute('data-dsh-recent-hover') !== null
-    && await first.getAttribute('data-dsh-recent-hover') === null
+  await second.hover()
+  await second.getByRole('button', { name: 'Pin session', exact: true }).click()
+  await recent.locator('.dsh-recent-row').first().locator('.dsh-recent-pin').waitFor({ state: 'attached' })
+  const localPin = await recent.locator('.dsh-recent-row').first().getAttribute('data-dsh-recent-session') === sessionIds[1]
+    && await nativeRow(sessionIds[1]!).locator('button[aria-label="Pin session"]').count() === 1
+  await second.hover()
+  await second.locator('[aria-haspopup="menu"]').click()
+  await page.getByRole('menuitem', { name: 'Unpin session' }).click()
+  await first.hover()
+  await second.hover()
+  await second.locator('[aria-haspopup="menu"]').click()
+  await page.getByRole('menuitem', { name: 'Pin session', exact: true }).click()
+  await second.hover()
+  await second.getByRole('button', { name: 'Unpin session' }).click()
+  const more = recent.locator('.dsh-recent-header [aria-haspopup="menu"]')
+  const hide = page.getByRole('menuitem', { name: 'Hide other workspaces' })
+  await header.hover()
+  await more.click()
+  await hide.waitFor()
+  const menuItems = await page.getByRole('menuitem').allTextContents()
+  const hideDefault = page.getByRole('menuitem', { name: 'Hide default workspace' })
+  await hideDefault.click()
+  await tree.waitFor()
+  await header.hover()
+  await more.click()
+  await hideDefault.click()
+  await tree.waitFor()
+  await header.hover()
+  await more.click()
+  await hide.click()
+  await tree.waitFor({ state: 'hidden' })
+  await page.getByRole('button', { name: 'Search sessions', exact: true }).click()
+  const search = page.locator('input:focus')
+  await search.fill(sessionIds[0]!)
+  await recent.waitFor({ state: 'detached' })
+  await page.getByRole('tree').getByRole('treeitem').first().waitFor()
+  await search.press('Escape')
+  await recent.waitFor()
+  const searchRestored = await tree.isHidden()
+  await header.hover()
+  await more.click()
+  await hide.click()
+  await tree.waitFor()
+  await header.hover()
+  await recent.getByRole('button', { name: /new session/i }).click()
+  const blank = tree.locator('[aria-selected="true"]').getByText('New Session', { exact: true })
+  await blank.waitFor()
+  const started = await blank.isVisible()
+  await dismissModelOnboarding(page)
+  await second.hover()
+  await second.getByRole('button', { name: 'Archive session' }).click()
+  await second.waitFor({ state: 'detached' })
+  await nativeRow(sessionIds[1]!).waitFor({ state: 'detached' })
   const styleTags = await page.locator('style[data-plugin="dsh-recent"]').count()
-  return { sessionIds, titles, collapsed, expanded, selectionLinked, hoverLinked, styleTags }
+  return { position, matchingTitle, menuItems, searchRestored, started, sessionIds, titles, collapsed, expanded, independentSelection, independentHover, gap, savedExpansion, localPin, styleTags }
 }
 
 export const closeDsh: BrowserCommand<[], void> = async (context) => {

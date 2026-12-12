@@ -23,6 +23,7 @@ it('projects durable recent activity without retaining or mutating the catalog',
     row('archived', 500),
     row('child', 500, { parentId: SessionId('a') }),
     row('agent', 500, { origin: 'subagent' }),
+    row('side', 500, { origin: 'side' }),
     ...Array.from({ length: 12 }, (_, i) => row(`older-${i}`, -i)),
   ]
   const list: SessionListState = {
@@ -40,6 +41,10 @@ it('projects durable recent activity without retaining or mutating the catalog',
     error: null,
   }
   const original = structuredClone(list)
+  const pinned = recentSessions({ list, workspace }, [SessionId('older-11'), SessionId('archived'), SessionId('old')])
+  expect(pinned[0]?.id).toBe('old')
+  expect(pinned.some(row => row.id === 'older-11')).toBe(false)
+  expect(pinned).toHaveLength(RECENT_LIMIT)
   expect(recentSessions({ list, workspace }).map(row => row.id)).toEqual([
     'a',
     'b',

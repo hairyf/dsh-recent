@@ -1,3 +1,4 @@
+import type { RecentInspection } from '../__setup__/commands'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { commands } from 'vitest/browser'
 
@@ -5,21 +6,13 @@ declare module 'vitest/browser' {
   interface BrowserCommands {
     launchDsh: () => Promise<{ baseUrl: string }>
     openDshPage: () => Promise<{ url: string }>
-    inspectRecent: () => Promise<{
-      sessionIds: string[]
-      titles: string[]
-      collapsed: boolean
-      expanded: boolean
-      selectionLinked: boolean
-      hoverLinked: boolean
-      styleTags: number
-    }>
+    inspectRecent: () => Promise<RecentInspection>
     getDshErrors: () => Promise<string[]>
     closeDsh: () => Promise<void>
   }
 }
 
-describe('recent on official DSH 0.2.2-rc.1', () => {
+describe('recent on official DSH 0.3.0-alpha.1', () => {
   let openedUrl = ''
 
   beforeAll(async () => {
@@ -38,8 +31,13 @@ describe('recent on official DSH 0.2.2-rc.1', () => {
     expect(await commands.getDshErrors()).toEqual([])
   })
 
-  it('shows the ten latest normal sessions and links native row interactions', async () => {
+  it('keeps Recent interaction local while delegating native session actions', async () => {
     const state = await commands.inspectRecent()
+    expect(state.position).toBe(true)
+    expect(state.matchingTitle).toBe(true)
+    expect(state.menuItems).toEqual(['Hide other workspaces', 'Hide default workspace'])
+    expect(state.searchRestored).toBe(true)
+    expect(state.started).toBe(true)
     // Newest first; only the ten most recent ordinary Sessions are listed, so the
     // oldest two seeded Sessions and the subagent Session are excluded.
     expect(state.sessionIds).toEqual([
@@ -58,8 +56,11 @@ describe('recent on official DSH 0.2.2-rc.1', () => {
     expect(state.titles.every(title => title.length > 0)).toBe(true)
     expect(state.collapsed).toBe(true)
     expect(state.expanded).toBe(true)
-    expect(state.selectionLinked).toBe(true)
-    expect(state.hoverLinked).toBe(true)
+    expect(state.independentSelection).toBe(true)
+    expect(state.independentHover).toBe(true)
+    expect(state.gap).toBe(2)
+    expect(state.savedExpansion).toBe(true)
+    expect(state.localPin).toBe(true)
     expect(state.styleTags).toBe(1)
     expect(await commands.getDshErrors()).toEqual([])
   })

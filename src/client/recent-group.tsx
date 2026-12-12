@@ -1,56 +1,104 @@
-import type { ReactElement, ReactPortal } from 'react'
-import type { RecentGroupProps, RecentRowProps } from './types'
-import { IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconClockOutlineRegular, relativeTime, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { ReactPortal } from 'react'
+import type { RecentGroupProps } from './types'
+import { IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useEffect, useId, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
-import { observeRecentMount } from './dom'
+import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
+import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from './dom'
+import { RecentIcon } from './icons'
 import { recentSessions, selectedSession } from './recent'
+import { RecentRow } from './recent-row'
 
-function RecentRow({ row, selected, links, open, state, status, time }: RecentRowProps): ReactElement {
-  const ref = useRef<HTMLButtonElement>(null)
-  useEffect(() => ref.current ? links.bind(ref.current, row.id) : undefined, [links, row.id])
-  return (
-    <button
-      ref={ref}
-      type="button"
-      className="dsh-recent-row"
-      aria-current={selected ? 'page' : undefined}
-      title={row.cwd ? `${row.displayTitle}\n${row.cwd}` : row.displayTitle}
-      onClick={() => open(row.id)}
-    >
-      <span className="dsh-recent-leading" aria-hidden="true">{state !== 'idle' && <StateDot state={state} />}</span>
-      <span className="dsh-recent-title">{row.displayTitle}</span>
-      <span className="dsh-recent-sr">{status}</span>
-      <span className="dsh-recent-time" aria-hidden="true">{time}</span>
-    </button>
-  )
+function useVisibilityOption(key: string, initial: boolean): readonly [boolean, () => void] {
+  const [enabled, setEnabled] = useState(() => {
+    try {
+      const value = localStorage.getItem(key)
+      return value === null ? initial : value === 'true'
+    }
+    catch {
+      return initial
+    }
+  })
+  return [enabled, () => {
+    setEnabled(!enabled)
+    try {
+      localStorage.setItem(key, String(!enabled))
+    }
+    catch {
+      // Private browsing can restrict storage; the option still works for this tab.
+    }
+  }] as const
 }
 
-export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, links, open, locale }: RecentGroupProps): ReactPortal | null {
+export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale }: RecentGroupProps): ReactPortal | null {
   const list = useSessions(s => s)
   const workspace = useWorkspaces(s => s)
   const statuses = useSessionStatus(s => s)
   const panelActive = usePanelInfo(s => s.activePanelId !== null)
   const language = useSyncExternalStore(fn => locale.subscribe(fn), () => locale.getSnapshot()).active
   const zh = language.startsWith('zh')
-  const treeLabel = locale.bind('workspace')('section.sessions')
+  const groupLabel = zh ? RECENT_LABEL.zh : RECENT_LABEL.en
+  const t = locale.bind('workspace')
+  const treeLabel = t('section.sessions')
+  const more = t('actions.workspace.aria', { name: groupLabel })
+  const newSession = t('actions.newSession')
   const [mount, setMount] = useState<HTMLElement | null>(null)
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, toggleExpanded] = useVisibilityOption(GROUP_EXPANDED, true)
+  const [showAll, toggleAll] = useVisibilityOption(LIST_EXPANDED, false)
+  const [openedHere, setOpenedHere] = useState<SessionId>()
+  const pinned = useSyncExternalStore(pins.subscribe, pins.getSnapshot)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [hideOthers, toggleOthers] = useVisibilityOption(HIDE_OTHERS, false)
+  const [hideDefault, toggleDefault] = useVisibilityOption(HIDE_DEFAULT, true)
+  const [defaultId, setDefaultId] = useState<string>()
+  const hasWorkspaces = workspace.phase === 'ready' && workspace.items.length > 0
   const [error, setError] = useState(false)
   const currentId = selectedSession(list, panelActive)
-  const rows = recentSessions({ list, workspace })
+  const rows = recentSessions({ list, workspace }, pinned)
+  const visible = showAll ? rows : rows.slice(0, PAGE_SIZE)
+  const rowProps = { pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, locale }
   const contentId = useId()
 
-  useEffect(() => observeRecentMount(treeLabel, setMount), [treeLabel])
+  useEffect(() => observeRecentMount(treeLabel, (next) => {
+    setMenuOpen(false)
+    setMount(next)
+  }), [treeLabel])
   useEffect(() => {
-    links.select(currentId)
-    return () => links.select(undefined)
-  }, [links, currentId])
+    // With an existing registry DSH can only return the original id or undefined.
+    // Never trigger first-use directory creation from a display preference.
+    if (!hideDefault || !hasWorkspaces)
+      return
+    const controller = new AbortController()
+    const { signal } = controller
+    resolveDefault(signal).then((value) => {
+      if (!signal.aborted)
+        setDefaultId(value?.workspaceId)
+    }).catch((error) => {
+      if (!signal.aborted)
+        console.warn('dsh-recent: could not identify the default workspace', error)
+    })
+    return () => controller.abort()
+  }, [hideDefault, hasWorkspaces, resolveDefault])
+  useEffect(() => {
+    if (mount && hideDefault && defaultId)
+      return markDefaultWorkspace(mount, defaultId)
+  }, [mount, hideDefault, defaultId])
+  useEffect(() => {
+    if (mount)
+      return observeNativeSelection(mount, () => setOpenedHere(undefined))
+    setOpenedHere(undefined)
+  }, [mount])
+  useEffect(() => {
+    if (currentId !== openedHere)
+      setOpenedHere(undefined)
+  }, [currentId])
 
   const navigate: RecentGroupProps['open'] = (id) => {
     setError(false)
     try {
       open(id)
+      setOpenedHere(id)
     }
     catch {
       setError(true)
@@ -60,27 +108,67 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
     return null
   const ready = list.phase === 'ready' && workspace.phase === 'ready'
   return createPortal(
-    <section aria-label="Recent">
-      <button type="button" className="dsh-recent-header" aria-expanded={expanded} aria-controls={contentId} onClick={() => setExpanded(!expanded)}>
-        <span className="dsh-recent-leading" aria-hidden="true">{expanded ? <IconChevronDownOutlineRegular /> : <IconChevronRightOutlineRegular />}</span>
-        <IconClockOutlineRegular aria-hidden="true" />
-        <span className="dsh-recent-title">Recent</span>
-      </button>
-      <div id={contentId} hidden={!expanded}>
+    <section aria-label={groupLabel} data-hide-others={hideOthers || undefined}>
+      <div className="dsh-recent-header">
+        <button type="button" className="dsh-recent-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={toggleExpanded}>
+          <span className="dsh-recent-leading" aria-hidden="true">
+            <RecentIcon />
+            <IconTriangleRightFillRegular />
+          </span>
+          <span className="dsh-recent-title">{groupLabel}</span>
+        </button>
+        <div className="dsh-recent-actions">
+          <Menu
+            portal
+            autoFocus
+            align="end"
+            open={menuOpen}
+            anchor={(
+              <button type="button" aria-label={more} title={more} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+                <IconEllipsisOutlineRegular aria-hidden="true" />
+              </button>
+            )}
+            items={[
+              { id: HIDE_OTHERS, label: zh ? '隐藏其他工作区' : 'Hide other workspaces' },
+              { id: HIDE_DEFAULT, label: zh ? '隐藏默认工作区' : 'Hide default workspace' },
+            ]}
+            selection="check"
+            selectedIds={[...(hideOthers ? [HIDE_OTHERS] : []), ...(hideDefault ? [HIDE_DEFAULT] : [])]}
+            onSelect={(id) => {
+              if (id === HIDE_OTHERS)
+                toggleOthers()
+              else if (id === HIDE_DEFAULT)
+                toggleDefault()
+              setMenuOpen(false)
+            }}
+            onClose={() => setMenuOpen(false)}
+          />
+          <button type="button" aria-label={t('actions.newSession.aria', { name: groupLabel })} title={newSession} onClick={() => start()}>
+            <IconNewChatOutlineRegular aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+      <div className="dsh-recent-list" id={contentId} hidden={!expanded}>
         {workspace.state === 'error'
           ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
           : !ready
               ? <p className="dsh-recent-message" role="status">{zh ? '加载中…' : 'Loading…'}</p>
               : rows.length === 0
                 ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
-                : rows.map((row) => {
+                : visible.map((row) => {
                     const status = statuses.get(row.id)
                     const state = status?.pendingInteraction ? 'warning' : (status?.running ?? row.running) ? 'ongoing' : status?.completionUnread ? 'done' : 'idle'
                     const label = state === 'warning' ? (zh ? '等待处理' : 'Needs attention') : state === 'ongoing' ? (zh ? '运行中' : 'Running') : state === 'done' ? (zh ? '已完成' : 'Completed') : (zh ? '空闲' : 'Idle')
                     const bucket = relativeTime(row.updatedAt, Date.now())
-                    const time = bucket.unit === 'now' ? (zh ? '刚刚' : 'now') : `${bucket.n}${({ minutes: zh ? '分' : 'min', hours: zh ? '时' : 'h', days: zh ? '天' : 'd', months: zh ? '月' : 'mo', years: zh ? '年' : 'y' })[bucket.unit]}`
-                    return <RecentRow key={row.id} row={row} selected={row.id === currentId} links={links} open={navigate} state={state} status={label} time={time} />
+                    const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
+                    const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
+                    return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} />
                   })}
+        {ready && rows.length > PAGE_SIZE && (
+          <button type="button" className="dsh-recent-overflow" aria-expanded={showAll} onClick={toggleAll}>
+            {showAll ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
+          </button>
+        )}
       </div>
       {error && <p className="dsh-recent-message" role="alert">{zh ? '打开会话失败，请重试' : 'Could not open session; please try again'}</p>}
     </section>,

@@ -20,7 +20,7 @@ export interface ShellScaffold {
 }
 
 const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const DSH_VERSION = '0.2.2-rc.1'
+const DSH_VERSION = '0.3.0-alpha.1'
 
 export function logs(page: Page): { errors: () => string[] } {
   const errors: string[] = []
