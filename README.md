@@ -17,10 +17,10 @@
 
 开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-在「插件」页添加 npm 包 `dsh-recent`，或使用命令行安装到 `web` profile：
+下载 [v0.1.0 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.0/dsh-recent-0.1.0.tgz)，在下载目录运行以下命令安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add dsh-recent@0.1.0
+dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
 ```
 
 也可以从源码构建本地插件包后安装：
@@ -29,9 +29,6 @@ dsh plugin --profile web add dsh-recent@0.1.0
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-```
-
-```sh
 dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
 ```
 

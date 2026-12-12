@@ -7,7 +7,7 @@ import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { GROUP_EXPANDED, HIDE_DEFAULT } from '../src/client/constants'
+import { HIDE_DEFAULT } from '../src/client/constants'
 import { RecentGroup } from '../src/client/recent-group'
 import { createRecentPins } from '../src/client/session-actions'
 import { mountRecentStyles } from '../src/client/styles'
@@ -30,6 +30,11 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
 
 it('renders first, opens or starts a session, reflects selection and unmounts cleanly', async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
+  const preferences = new Map<string, string>()
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => preferences.get(key) ?? null,
+    setItem: (key: string, value: string) => preferences.set(key, value),
+  })
   const id = SessionId('recent-session')
   const list: SessionListState = {
     ids: [id],
@@ -113,9 +118,8 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
   }
   finally {
     await act(async () => root.unmount())
-    localStorage.removeItem(GROUP_EXPANDED)
+    vi.unstubAllGlobals()
     removeStyles()
-    localStorage.removeItem(HIDE_DEFAULT)
     expect(document.querySelector('.dsh-recent')).toBeNull()
     document.body.replaceChildren()
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: false })
