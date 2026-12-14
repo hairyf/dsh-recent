@@ -7,7 +7,7 @@ import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { HIDE_DEFAULT } from '../src/client/constants'
+import { HIDE_DEFAULT, LIST_EXPANDED, PAGE_SIZE } from '../src/client/constants'
 import { RecentGroup } from '../src/client/recent-group'
 import { createRecentPins } from '../src/client/session-actions'
 import { mountRecentStyles } from '../src/client/styles'
@@ -112,9 +112,19 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     await act(async () => row.click())
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Could not open session')
     const toggle = document.querySelector<HTMLButtonElement>('.dsh-recent-toggle')!
+    const ids = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => SessionId(`session-${i}`))
+    const many = { ...list, ids, byId: Object.fromEntries(ids.map(sessionId => [sessionId, { ...list.byId[id], id: sessionId }])) }
+    await act(async () => root.render(<RecentGroup {...props} useSessions={selector => selector(many)} />))
+    const overflow = document.querySelector<HTMLButtonElement>('.dsh-recent-overflow')!
+    await act(async () => overflow.click())
+    expect(document.querySelectorAll('.dsh-recent-row')).toHaveLength(ids.length)
     await act(async () => toggle.click())
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.hidden).toBe(true)
+    expect(document.getElementById(toggle.getAttribute('aria-controls')!)?.hasAttribute('inert')).toBe(true)
+    expect(localStorage.getItem(LIST_EXPANDED)).toBe('false')
+    await act(async () => toggle.click())
+    expect(overflow.getAttribute('aria-expanded')).toBe('false')
+    expect(document.querySelectorAll('.dsh-recent-row')).toHaveLength(PAGE_SIZE)
   }
   finally {
     await act(async () => root.unmount())

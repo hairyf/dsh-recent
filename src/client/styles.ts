@@ -17,7 +17,13 @@ export function mountRecentStyles() {
 .dsh-recent .dsh-recent-toggle, .dsh-recent .dsh-recent-open { height: 100%; flex: 1; min-width: 0; padding: 0; padding-inline-start: calc(var(--dsh-sidebar-row-padding, 8px) - var(--dsh-sidebar-paint-inset, 0px)); }
 .dsh-recent .dsh-recent-toggle { gap: var(--dsh-sidebar-label-gap, 6px); color: var(--dsw-alias-label-tertiary); }
 .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:first-child { width: 14px; height: 14px; }
-.dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { display: none; }
+.dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { display: none; transition: transform 150ms var(--ds-ease-in-out, ease-in-out); }
+.dsh-recent .dsh-recent-list { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms ease-out, opacity 100ms ease-out, visibility 0s; }
+.dsh-recent .dsh-recent-list[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
+.dsh-recent .dsh-recent-content { min-height: 0; min-width: 0; overflow: hidden; }
+@media (prefers-reduced-motion: reduce) {
+  .dsh-recent .dsh-recent-list, .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { transition: none; }
+}
 .dsh-recent .dsh-recent-toggle[aria-expanded="true"] .dsh-recent-leading svg:last-child { transform: rotate(90deg); }
 .dsh-recent .dsh-recent-actions { display: flex; align-items: center; flex: none; gap: 12px; height: 20px; }
 .dsh-recent .dsh-recent-actions button { width: 24px; height: 24px; margin: -4px; padding: 0; justify-content: center; color: var(--dsw-alias-label-tertiary); border-radius: var(--dsw-radius-xs); }
@@ -27,7 +33,7 @@ export function mountRecentStyles() {
 .dsh-recent .dsh-recent-pin { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 20px; color: var(--dsw-alias-label-caption); }
 .dsh-recent :is(.dsh-recent-header, .dsh-recent-row):has([aria-haspopup][aria-expanded="true"]) { background-color: var(--dsw-alias-interactive-bg-hover); }
 /* Only suppress the native selection paint while Recent owns this navigation. */
-.dsh-recent:has(.dsh-recent-list:not([hidden]) [aria-current="page"]) + * [role="treeitem"][aria-selected="true"]:not(:hover, :focus-visible) { background-color: transparent; }
+.dsh-recent:has(.dsh-recent-list:not([inert]) [aria-current="page"]) + * [role="treeitem"][aria-selected="true"]:not(:hover, :focus-visible) { background-color: transparent; }
 @media (hover: hover) {
   .dsh-recent :is(.dsh-recent-row, .dsh-recent-header):hover { background-color: var(--dsw-alias-interactive-bg-hover); }
   .dsh-recent .dsh-recent-header:is(:hover, :has(:focus-visible)) .dsh-recent-leading svg:first-child { display: none; }

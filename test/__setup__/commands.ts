@@ -137,7 +137,6 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   const collapsed = await header.getAttribute('aria-expanded') === 'false'
     && !await recent.locator('.dsh-recent-row').first().isVisible()
   await header.click()
-  await recent.getByRole('button', { name: 'Show less' }).click()
   await overflow.waitFor()
   await page.reload()
   await overflow.waitFor()

@@ -1,9 +1,24 @@
+import type { Context } from '@deepseek-ai/cordis'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { expect, it } from 'vitest'
 import { RECENT_LIMIT } from '../src/client/constants'
 import { recentSessions, selectedSession } from '../src/client/recent'
+import { LAST_TURN_AT } from '../src/constants'
+import { apply } from '../src/index'
+
+it('counts a turn without a human prompt but not later status events', async () => {
+  let projection!: ProjectionDefinition<typeof LAST_TURN_AT, number>
+  await apply({ sessionProjections: { register: (value: typeof projection) => {
+    projection = value
+  } } } as unknown as Context)
+  expect(projection.key).toBe(LAST_TURN_AT)
+  const time = projection.apply(10, { type: 'turn/start', time: 200, seq: SessionSeq(1), data: { turn: 2 } })
+  expect(projection.wire?.view(time)).toBe(200)
+  expect(projection.apply(time, { type: 'turn/end', time: 220, seq: SessionSeq(2), data: { turn: 2, reason: { kind: 'completed' } } })).toBe(200)
+})
 
 it('projects durable recent activity without retaining or mutating the catalog', () => {
   const row = (id: string, updatedAt: number, extra: Partial<SessionSummary> = {}): SessionSummary => ({
@@ -55,4 +70,9 @@ it('projects durable recent activity without retaining or mutating the catalog',
   expect(selectedSession(list, false)).toBe('retained-only')
   expect(selectedSession(list, true)).toBeUndefined()
   expect(recentSessions({ list: { ...list, ids: [] }, workspace })).toEqual([])
+  const notified = list.byId[SessionId('older-11')]!
+  const updated = { ...notified, projectionValues: { [LAST_TURN_AT]: 200 } }
+  const refreshed = { ...list, byId: { ...list.byId, [notified.id]: updated } }
+  expect(recentSessions({ list: refreshed, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 200 })
+  expect(updated.updatedAt).toBe(-11)
 })

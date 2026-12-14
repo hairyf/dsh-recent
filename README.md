@@ -17,10 +17,10 @@
 
 开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-下载 [v0.1.0 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.0/dsh-recent-0.1.0.tgz)，在下载目录运行以下命令安装到 `web` profile：
+下载 [v0.1.1 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.1/dsh-recent-0.1.1.tgz)，在下载目录运行以下命令安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
 ```
 
 也可以从源码构建本地插件包后安装：
@@ -29,7 +29,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
 ```
 
 - 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **插件** 页中查看或停用，插件 ID 为 `dsh-recent`。
@@ -37,7 +37,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.0.tgz
 
 ## ✨ 特性
 
-- 🕒 **最近会话**：默认显示 5 个主会话，点击「展开其余」可查看最多 10 个。按 `updatedAt` 降序排列，排除空白、归档与子会话。分组折叠和列表展开状态会分别记住。
+- 🕒 **最近会话**：默认显示 5 个主会话，点击「展开其余」可查看最多 10 个。按会话更新时间与最近一轮运行开始时间中较晚的时间排序，通知触发的运行也计入活动；排除空白、归档与子会话。刷新后保留展开状态；收起「最近活动」时也会收起其余会话，再次展开时默认显示前 5 个。
 - **工作区操作**：点击「最近活动」折叠或展开。悬停或聚焦标题行可使用「… → 隐藏其他工作区」，再次选择可恢复；「新会话」沿用 DSH 当前或最近的工作区。
 - **隐藏默认工作区**：默认开启，仅隐藏 DSH 自动创建的工作区分组，不按目录名称匹配。两个隐藏选项独立保存在当前浏览器中，不影响「最近活动」中的会话或搜索结果。
 - **原生搜索**：使用「工作区」标题旁的搜索按钮。输入关键词后由 DSH 显示统一搜索结果，清空后恢复「最近活动」和原先的显示状态。隐藏其他工作区不限制搜索范围。

@@ -2,7 +2,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
 import type { RecentGroupProps } from './types'
 import { IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useEffect, useId, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
 import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from './dom'
@@ -46,6 +46,8 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const [mount, setMount] = useState<HTMLElement | null>(null)
   const [expanded, toggleExpanded] = useVisibilityOption(GROUP_EXPANDED, true)
   const [showAll, toggleAll] = useVisibilityOption(LIST_EXPANDED, false)
+  const [closing, setClosing] = useState(false)
+  const content = useRef<HTMLDivElement>(null)
   const [openedHere, setOpenedHere] = useState<SessionId>()
   const pinned = useSyncExternalStore(pins.subscribe, pins.getSnapshot)
   const [menuOpen, setMenuOpen] = useState(false)
@@ -54,11 +56,32 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const [defaultId, setDefaultId] = useState<string>()
   const hasWorkspaces = workspace.phase === 'ready' && workspace.items.length > 0
   const [error, setError] = useState(false)
-  const currentId = selectedSession(list, panelActive)
-  const rows = recentSessions({ list, workspace }, pinned)
-  const visible = showAll ? rows : rows.slice(0, PAGE_SIZE)
+  const currentId = useMemo(() => selectedSession(list, panelActive), [list, panelActive])
+  const rows = useMemo(() => recentSessions({ list, workspace }, pinned), [list, workspace, pinned])
+  const visible = showAll || closing ? rows : rows.slice(0, PAGE_SIZE)
   const rowProps = { pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, locale }
   const contentId = useId()
+
+  // Keep the full height until the collapse finishes, including when motion is disabled.
+  useEffect(() => {
+    if (!closing)
+      return
+    let cancelled = false
+    void Promise.allSettled(content.current?.getAnimations?.().map(animation => animation.finished) ?? []).then(() => {
+      if (!cancelled)
+        setClosing(false)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [closing, mount])
+
+  function toggleGroup(): void {
+    setClosing(expanded && showAll)
+    if (showAll)
+      toggleAll()
+    toggleExpanded()
+  }
 
   useEffect(() => observeRecentMount(treeLabel, (next) => {
     setMenuOpen(false)
@@ -110,7 +133,7 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   return createPortal(
     <section aria-label={groupLabel} data-hide-others={hideOthers || undefined}>
       <div className="dsh-recent-header">
-        <button type="button" className="dsh-recent-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={toggleExpanded}>
+        <button type="button" className="dsh-recent-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={toggleGroup}>
           <span className="dsh-recent-leading" aria-hidden="true">
             <RecentIcon />
             <IconTriangleRightFillRegular />
@@ -148,27 +171,29 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
           </button>
         </div>
       </div>
-      <div className="dsh-recent-list" id={contentId} hidden={!expanded}>
-        {workspace.state === 'error'
-          ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
-          : !ready
-              ? <p className="dsh-recent-message" role="status">{zh ? '加载中…' : 'Loading…'}</p>
-              : rows.length === 0
-                ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
-                : visible.map((row) => {
-                    const status = statuses.get(row.id)
-                    const state = status?.pendingInteraction ? 'warning' : (status?.running ?? row.running) ? 'ongoing' : status?.completionUnread ? 'done' : 'idle'
-                    const label = state === 'warning' ? (zh ? '等待处理' : 'Needs attention') : state === 'ongoing' ? (zh ? '运行中' : 'Running') : state === 'done' ? (zh ? '已完成' : 'Completed') : (zh ? '空闲' : 'Idle')
-                    const bucket = relativeTime(row.updatedAt, Date.now())
-                    const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
-                    const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
-                    return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} />
-                  })}
-        {ready && rows.length > PAGE_SIZE && (
-          <button type="button" className="dsh-recent-overflow" aria-expanded={showAll} onClick={toggleAll}>
-            {showAll ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
-          </button>
-        )}
+      <div className="dsh-recent-list" ref={content} id={contentId} inert={!expanded}>
+        <div className="dsh-recent-content">
+          {workspace.state === 'error'
+            ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
+            : !ready
+                ? <p className="dsh-recent-message" role="status">{zh ? '加载中…' : 'Loading…'}</p>
+                : rows.length === 0
+                  ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
+                  : visible.map((row) => {
+                      const status = statuses.get(row.id)
+                      const state = status?.pendingInteraction ? 'warning' : (status?.running ?? row.running) ? 'ongoing' : status?.completionUnread ? 'done' : 'idle'
+                      const label = state === 'warning' ? (zh ? '等待处理' : 'Needs attention') : state === 'ongoing' ? (zh ? '运行中' : 'Running') : state === 'done' ? (zh ? '已完成' : 'Completed') : (zh ? '空闲' : 'Idle')
+                      const bucket = relativeTime(row.updatedAt, Date.now())
+                      const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
+                      const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
+                      return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} />
+                    })}
+          {ready && rows.length > PAGE_SIZE && (
+            <button type="button" className="dsh-recent-overflow" aria-expanded={showAll} onClick={toggleAll}>
+              {showAll || closing ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
+            </button>
+          )}
+        </div>
       </div>
       {error && <p className="dsh-recent-message" role="alert">{zh ? '打开会话失败，请重试' : 'Could not open session; please try again'}</p>}
     </section>,
