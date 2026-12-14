@@ -31,10 +31,11 @@ function useVisibilityOption(key: string, initial: boolean): readonly [boolean, 
   }] as const
 }
 
-export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale, ...rest }: RecentGroupProps): ReactPortal | null {
+export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useRunStarts, usePanelInfo, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale, ...rest }: RecentGroupProps): ReactPortal | null {
   const list = useSessions(s => s)
   const workspace = useWorkspaces(s => s)
   const statuses = useSessionStatus(s => s)
+  const runStarts = useRunStarts(s => s)
   const panelActive = usePanelInfo(s => s.activePanelId !== null)
   const language = useSyncExternalStore(fn => locale.subscribe(fn), () => locale.getSnapshot()).active
   const zh = language.startsWith('zh')
@@ -57,7 +58,7 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const hasWorkspaces = workspace.phase === 'ready' && workspace.items.length > 0
   const [error, setError] = useState(false)
   const currentId = useMemo(() => selectedSession(list, panelActive), [list, panelActive])
-  const rows = useMemo(() => recentSessions({ list, workspace }, pinned), [list, workspace, pinned])
+  const rows = useMemo(() => recentSessions({ list, workspace, runStarts }, pinned), [list, workspace, runStarts, pinned])
   const visible = showAll || closing ? rows : rows.slice(0, PAGE_SIZE)
   const standard = { useSessions, useWorkspaces, useSessionStatus, usePanelInfo, useSessionAccess, useContextMenu, ...rest } as RecentStandardProps
   const rowProps = { pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard }

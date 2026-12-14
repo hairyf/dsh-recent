@@ -131,6 +131,7 @@ it('renders official session row decoration slots with injected hooks and follow
     useSessions: (selector: (value: SessionListState) => unknown) => selector(list),
     useWorkspaces: (selector: (value: WorkspaceSnapshot) => unknown) => selector(workspace),
     useSessionStatus: (selector: (value: Map<SessionId, never>) => unknown) => selector(new Map<SessionId, never>()),
+    useRunStarts: () => new Map(),
     usePanelInfo: (selector: (value: { activePanelId: null }) => unknown) => selector({ activePanelId: null }),
     pins: createRecentPins(),
     menus: {},

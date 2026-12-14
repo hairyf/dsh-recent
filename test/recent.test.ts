@@ -1,11 +1,12 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 import { RECENT_LIMIT } from '../src/client/constants'
-import { recentSessions, selectedSession } from '../src/client/recent'
+import { recentSessions, selectedSession, trackRunStarts } from '../src/client/recent'
 import { LAST_TURN_AT } from '../src/constants'
 import { apply } from '../src/index'
 
@@ -75,4 +76,55 @@ it('projects durable recent activity without retaining or mutating the catalog',
   const refreshed = { ...list, byId: { ...list.byId, [notified.id]: updated } }
   expect(recentSessions({ list: refreshed, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 200 })
   expect(updated.updatedAt).toBe(-11)
+  const live = { ...list, projectionsBySession: { [notified.id]: { values: { [LAST_TURN_AT]: 300 }, state: 'ready' as const, error: null } } }
+  expect(recentSessions({ list: live, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 300 })
+  const runStarts = new Map([[notified.id, 400]])
+  expect(recentSessions({ list, workspace, runStarts })[0]).toMatchObject({ id: notified.id, updatedAt: 400 })
+  expect(recentSessions({ list, workspace, runStarts }, [SessionId('a')])[1]?.id).toBe(notified.id)
+})
+
+it('timestamps only idle-to-running transitions and keeps the start after completion', () => {
+  const id = SessionId('resumed')
+  const status = (running: boolean): SessionStatus => ({ running, completionUnread: false, completionFailed: false, pendingInteraction: undefined })
+  let snapshot: SessionStatusSnapshot = new Map([[id, status(true)]])
+  let publish!: () => void
+  const detach = vi.fn()
+  const tracker = trackRunStarts({
+    getSnapshot: () => snapshot,
+    subscribe(listener) {
+      publish = listener
+      return detach
+    },
+  })
+  const change = vi.fn()
+  const unsubscribe = tracker.subscribe(change)
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(200)
+  try {
+    expect(tracker.getSnapshot().size).toBe(0)
+    snapshot = new Map([[id, status(false)]])
+    publish()
+    snapshot = new Map([[id, status(true)]])
+    publish()
+    expect(tracker.getSnapshot().get(id)).toBe(200)
+    clock.mockReturnValue(300)
+    snapshot = new Map([[id, status(true)]])
+    publish()
+    snapshot = new Map([[id, status(false)]])
+    publish()
+    expect(tracker.getSnapshot().get(id)).toBe(200)
+    expect(change).toHaveBeenCalledOnce()
+    snapshot = new Map([[id, status(true)]])
+    publish()
+    expect(tracker.getSnapshot().get(id)).toBe(300)
+    unsubscribe()
+    snapshot = new Map()
+    publish()
+    expect(tracker.getSnapshot().size).toBe(0)
+    expect(change).toHaveBeenCalledTimes(2)
+  }
+  finally {
+    clock.mockRestore()
+    tracker.dispose()
+  }
+  expect(detach).toHaveBeenCalledOnce()
 })

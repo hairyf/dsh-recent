@@ -54,6 +54,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     useSessions: selector => selector(list),
     useWorkspaces: selector => selector(workspace),
     useSessionStatus: selector => selector(new Map()),
+    useRunStarts: selector => selector(new Map()),
     usePanelInfo: selector => selector({ activePanelId: null }),
     pins: createRecentPins(),
     useSessionAccess: () => false,

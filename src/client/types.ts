@@ -3,7 +3,7 @@ import type { IWorkspaces, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-worksp
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { HostObservable, PropsRenderFactories, PropsRuntime, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { MENU_TARGET, ROOT_SLOT, SESSION_LEADING_SLOT } from './constants'
@@ -20,7 +20,13 @@ export interface RecentPins {
   toggle: (id: SessionId) => void
 }
 
+export type RunStarts = ReadonlyMap<SessionId, number>
+export interface RunTracker extends HostObservable<RunStarts> {
+  dispose: () => void
+}
+
 export type RecentGroupProps = PropsRuntime<typeof ROOT_SLOT> & PropsRenderFactories & {
+  useRunStarts: SnapshotSelectorHook<RunStarts>
   pins: RecentPins
   menus: ContextMenus
   open: (id: SessionId) => void
@@ -44,4 +50,5 @@ export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' 
 export interface RecentState {
   list: SessionListState
   workspace: WorkspaceSnapshot
+  runStarts?: RunStarts
 }
