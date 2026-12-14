@@ -3,22 +3,36 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { expect, it } from 'vitest'
 import { RECENT_LIMIT } from '../src/client/constants'
-import { recentSessions, selectedSession, trackRunStarts } from '../src/client/recent'
-import { LAST_TURN_AT } from '../src/constants'
+import { recentSessions, selectedSession } from '../src/client/recent'
+import { LAST_ACTIVITY_AT } from '../src/constants'
 import { apply } from '../src/index'
 
-it('counts a turn without a human prompt but not later status events', async () => {
-  let projection!: ProjectionDefinition<typeof LAST_TURN_AT, number>
+it('replays queued messages and work within an existing turn without counting bookkeeping', async () => {
+  let projection!: ProjectionDefinition<typeof LAST_ACTIVITY_AT, number>
   await apply({ sessionProjections: { register: (value: typeof projection) => {
     projection = value
   } } } as unknown as Context)
-  expect(projection.key).toBe(LAST_TURN_AT)
+  expect(projection.key).toBe(LAST_ACTIVITY_AT)
+  expect(projection.stateVersion).toBe(2)
   const time = projection.apply(10, { type: 'turn/start', time: 200, seq: SessionSeq(1), data: { turn: 2 } })
   expect(projection.wire?.view(time)).toBe(200)
-  expect(projection.apply(time, { type: 'turn/end', time: 220, seq: SessionSeq(2), data: { turn: 2, reason: { kind: 'completed' } } })).toBe(200)
+  const message = createUserMessage({ content: [{ type: 'text', text: 'continue' }], source: { kind: 'user' } })
+  const queued = projection.apply(time, { type: 'agent/inbox/spliced', time: 210, seq: SessionSeq(2), data: { start: 0, target: 'next-step', inserted: [message] } })
+  expect(queued).toBe(210)
+  expect(projection.apply(queued, { type: 'agent/inbox/spliced', time: 215, seq: SessionSeq(3), data: { start: 0, target: 'next-step', inserted: [], removedCount: 1 } })).toBe(210)
+  const prompt = projection.apply(queued, { type: 'user/message', time: 220, seq: SessionSeq(4), data: message, surfaceOp: 'append' })
+  expect(prompt).toBe(220)
+  const step = projection.apply(prompt, { type: 'step/start', time: 230, seq: SessionSeq(5), data: { turn: 2, step: 3 } })
+  expect(step).toBe(230)
+  const reply = createAssistantMessage({ content: [{ type: 'text', text: 'done' }], source: { provider: 'test', model: 'test' } })
+  const result = projection.apply(step, { type: 'assistant/message', time: 240, seq: SessionSeq(6), surfaceOp: 'append', data: { turn: 2, step: 3, message: reply, stream: [] } })
+  expect(result).toBe(240)
+  expect(projection.apply(result, { type: 'turn/end', time: 250, seq: SessionSeq(7), data: { turn: 2, reason: { kind: 'completed' } } })).toBe(240)
+  expect(projection.apply(result, { type: 'step/start', time: 200, seq: SessionSeq(8), data: { turn: 2, step: 4 } })).toBe(240)
 })
 
 it('projects durable recent activity without retaining or mutating the catalog', () => {
@@ -72,28 +86,32 @@ it('projects durable recent activity without retaining or mutating the catalog',
   expect(selectedSession(list, true)).toBeUndefined()
   expect(recentSessions({ list: { ...list, ids: [] }, workspace })).toEqual([])
   const notified = list.byId[SessionId('older-11')]!
-  const updated = { ...notified, projectionValues: { [LAST_TURN_AT]: 200 } }
+  const updated = { ...notified, projectionValues: { [LAST_ACTIVITY_AT]: 200 } }
   const refreshed = { ...list, byId: { ...list.byId, [notified.id]: updated } }
   expect(recentSessions({ list: refreshed, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 200 })
   expect(updated.updatedAt).toBe(-11)
-  const live = { ...list, projectionsBySession: { [notified.id]: { values: { [LAST_TURN_AT]: 300 }, state: 'ready' as const, error: null } } }
+  const live = { ...list, projectionsBySession: { [notified.id]: { values: { [LAST_ACTIVITY_AT]: 300 }, state: 'ready' as const, error: null } } }
   expect(recentSessions({ list: live, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 300 })
-  const runStarts = new Map([[notified.id, 400]])
-  expect(recentSessions({ list, workspace, runStarts })[0]).toMatchObject({ id: notified.id, updatedAt: 400 })
-  expect(recentSessions({ list, workspace, runStarts }, [SessionId('a')])[1]?.id).toBe(notified.id)
 })
 
-it('timestamps only idle-to-running transitions and keeps the start after completion', () => {
-  const id = SessionId('resumed')
-  const status = (running: boolean): SessionStatus => ({ running, completionUnread: false, completionFailed: false, pendingInteraction: undefined })
-  const idle = new Map([[id, status(false)]])
-  const running = new Map([[id, status(true)]])
-  const baseline = trackRunStarts(new Map(), new Map(), running, 100)
-  expect(baseline.size).toBe(0)
-  const starts = trackRunStarts(baseline, idle, running, 200)
-  expect(starts.get(id)).toBe(200)
-  expect(trackRunStarts(starts, running, running, 250)).toBe(starts)
-  expect(trackRunStarts(starts, running, idle, 260)).toBe(starts)
-  expect(trackRunStarts(starts, idle, running, 300).get(id)).toBe(300)
-  expect(trackRunStarts(starts, idle, new Map(), 400).size).toBe(0)
+it('selects active rows before truncating and reorders them on live activity, ahead of idle pins', () => {
+  const ids = Array.from({ length: 14 }, (_, i) => SessionId(`row-${i}`))
+  const [first, second, waiting, pin] = ids
+  const list: SessionListState = {
+    ids,
+    phase: 'ready',
+    projectionsBySession: {},
+    byId: Object.fromEntries(ids.map((id, updatedAt) => [id, { id, updatedAt, displayTitle: id, blank: false, running: id === second, retainedBy: {} }])),
+  }
+  const workspace: WorkspaceSnapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [], phase: 'ready', state: 'idle', error: null }
+  const status: SessionStatus = { running: true, completionUnread: false, completionFailed: false, pendingInteraction: undefined }
+  const statuses = new Map<SessionId, SessionStatus>([[first, status], [waiting, { ...status, running: false, pendingInteraction: { key: 'request', kind: 'approval', sessionId: waiting } }]])
+  const pins = [first, ids[9], pin]
+  const rows = (): SessionId[] => recentSessions({ list, workspace, statuses }, pins).map(row => row.id)
+  expect(rows().slice(0, 5)).toEqual([waiting, second, first, ids[9], ids[13]])
+  list.projectionsBySession = { [first]: { values: { [LAST_ACTIVITY_AT]: 8 }, state: 'ready', error: null } }
+  expect(rows().slice(0, 3)).toEqual([first, waiting, second])
+  statuses.set(second, { ...status, running: false, completionUnread: true })
+  expect(rows()).not.toContain(second)
+  expect(rows()).toHaveLength(RECENT_LIMIT)
 })

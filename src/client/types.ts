@@ -3,6 +3,7 @@ import type { IWorkspaces, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-worksp
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -19,8 +20,6 @@ export interface RecentPins {
   subscribe: (listener: () => void) => () => void
   toggle: (id: SessionId) => void
 }
-
-export type RunStarts = ReadonlyMap<SessionId, number>
 
 export type RecentGroupProps = PropsRuntime<typeof ROOT_SLOT> & PropsRenderFactories & {
   pins: RecentPins
@@ -46,5 +45,5 @@ export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' 
 export interface RecentState {
   list: SessionListState
   workspace: WorkspaceSnapshot
-  runStarts?: RunStarts
+  statuses?: SessionStatusSnapshot
 }

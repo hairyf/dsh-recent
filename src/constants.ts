@@ -1,1 +1,2 @@
-export const LAST_TURN_AT = 'dshRecentLastTurnAt'
+// Keep the published wire key; projection v2 also tracks work within a turn.
+export const LAST_ACTIVITY_AT = 'dshRecentLastTurnAt'
