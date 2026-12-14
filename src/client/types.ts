@@ -2,9 +2,11 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { IWorkspaces, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { MENU_TARGET, ROOT_SLOT } from './constants'
+import type { MENU_TARGET, ROOT_SLOT, SESSION_LEADING_SLOT } from './constants'
 
 declare module '@deepseek-ai/dsh-client-ui-context-menu/client' {
   interface ContextMenuTargetMap {
@@ -25,8 +27,10 @@ export type RecentGroupProps = PropsRuntime<typeof ROOT_SLOT> & PropsRenderFacto
   start: () => void
   resolveDefault: IWorkspaces['initializeDefault']
   locale: LocaleRuntime
+  slots: SlotRegistry
 }
-export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' | 'useContextMenu' | 'useSessionAccess' | 'renderFactorySlot'> & {
+export type RecentStandardProps = Omit<PropsRuntime<typeof SESSION_LEADING_SLOT>, 'sessionId'>
+export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' | 'slots' | 'useContextMenu' | 'useSessionAccess' | 'renderFactorySlot'> & {
   row: SessionSummary
   title: string
   selected: boolean
@@ -35,6 +39,7 @@ export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' 
   state: 'warning' | 'ongoing' | 'done' | 'idle'
   status: string
   time: string
+  standard: RecentStandardProps
 }
 export interface RecentState {
   list: SessionListState

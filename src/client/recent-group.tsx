@@ -1,6 +1,6 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
-import type { RecentGroupProps } from './types'
+import type { RecentGroupProps, RecentStandardProps } from './types'
 import { IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
@@ -31,7 +31,7 @@ function useVisibilityOption(key: string, initial: boolean): readonly [boolean, 
   }] as const
 }
 
-export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale }: RecentGroupProps): ReactPortal | null {
+export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale, ...rest }: RecentGroupProps): ReactPortal | null {
   const list = useSessions(s => s)
   const workspace = useWorkspaces(s => s)
   const statuses = useSessionStatus(s => s)
@@ -59,7 +59,8 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const currentId = useMemo(() => selectedSession(list, panelActive), [list, panelActive])
   const rows = useMemo(() => recentSessions({ list, workspace }, pinned), [list, workspace, pinned])
   const visible = showAll || closing ? rows : rows.slice(0, PAGE_SIZE)
-  const rowProps = { pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, locale }
+  const standard = { useSessions, useWorkspaces, useSessionStatus, usePanelInfo, useSessionAccess, useContextMenu, ...rest } as RecentStandardProps
+  const rowProps = { pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard }
   const contentId = useId()
 
   // Keep the full height until the collapse finishes, including when motion is disabled.

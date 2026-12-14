@@ -28,6 +28,7 @@ export function apply(ctx: Context): void {
       pins,
       menus: ctx.contextMenus,
       locale: ctx.locale,
+      slots: ctx.slots,
       open: (id: SessionId) => ctx.uiWorkspace.openSession(id),
       start: () => ctx.uiWorkspace.startSession(),
       resolveDefault,

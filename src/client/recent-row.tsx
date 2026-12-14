@@ -2,16 +2,18 @@ import type { ReactElement } from 'react'
 import type { RecentRowProps } from './types'
 import { IconArchiveOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useId } from 'react'
-import { ARCHIVE_ACCESS, MENU_BUTTON, MENU_TARGET } from './constants'
+import { ARCHIVE_ACCESS, MENU_BUTTON, MENU_TARGET, SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from './constants'
 import { archiveFromRecent } from './session-actions'
+import { SessionSlotSeat } from './session-slot'
 
-export function RecentRow({ row, title, selected, pinned, pins, menus, useSessionAccess, useContextMenu, renderFactorySlot, locale, open, state, status, time }: RecentRowProps): ReactElement {
+export function RecentRow({ row, title, selected, pinned, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard, open, state, status, time }: RecentRowProps): ReactElement {
   const opener = useId()
   const t = locale.bind('workspace')
   const canArchive = useSessionAccess(row.id, ARCHIVE_ACCESS)
   const { getTriggerProps } = useContextMenu()
   const value = { sessionId: row.id, displayTitle: row.title ?? '' }
   const target = { kind: MENU_TARGET, value } as const
+  const slotProps = { sessionId: row.id, standard, locale, renderFactorySlot, slots }
   return (
     <div className="dsh-recent-row" data-dsh-recent-session={row.id}>
       <button
@@ -22,11 +24,16 @@ export function RecentRow({ row, title, selected, pinned, pins, menus, useSessio
         onClick={() => open(row.id)}
         {...getTriggerProps(target, undefined, opener)}
       >
-        <span className="dsh-recent-leading" aria-hidden="true">{state !== 'idle' && <StateDot state={state} />}</span>
+        <span className="dsh-recent-leading">
+          {state === 'idle'
+            ? <SessionSlotSeat {...slotProps} slot={SESSION_LEADING_SLOT} />
+            : <span aria-hidden="true"><StateDot state={state} /></span>}
+        </span>
         <span className="dsh-recent-title">{title}</span>
         <span className="dsh-recent-sr">{status}</span>
         <span className="dsh-recent-rest">
           <span className="dsh-recent-time" aria-hidden="true">{time}</span>
+          <SessionSlotSeat {...slotProps} slot={SESSION_TRAILING_SLOT} />
           {pinned && <span className="dsh-recent-pin" role="img" aria-label={t('row.pinned')}><IconPinFillRegular size={14} /></span>}
         </span>
       </button>

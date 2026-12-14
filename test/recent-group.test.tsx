@@ -60,6 +60,11 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     useContextMenu: () => ({ getTriggerProps: () => ({}) }),
     renderFactorySlot: () => null,
     menus: {},
+    slots: {
+      subscribe: () => () => {},
+      getVersion: () => 0,
+      entriesOfSlot: () => [],
+    },
     open,
     start,
     resolveDefault,

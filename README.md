@@ -17,10 +17,10 @@
 
 开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-下载 [v0.1.1 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.1/dsh-recent-0.1.1.tgz)，在下载目录运行以下命令安装到 `web` profile：
+下载 [v0.1.2 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.2/dsh-recent-0.1.2.tgz)，在下载目录运行以下命令安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.2.tgz
 ```
 
 也可以从源码构建本地插件包后安装：
@@ -29,7 +29,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.2.tgz
 ```
 
 - 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **插件** 页中查看或停用，插件 ID 为 `dsh-recent`。
@@ -45,7 +45,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.1.tgz
 - **独立高亮**：鼠标移到哪一行就只高亮那一行，选中背景只显示在打开会话的列表里。
 - 🧭 **官方导航**：点击走官方 `uiWorkspace.openSession`，打开全局面板时取消高亮。
 - 🪶 **零冗余数据**：只映射官方会话目录，不复制、不移动会话，也不另存访问历史。
-- 🎨 **跟随主题**：复用官方状态圆点、图标、相对时间与 `--dsw-*` 变量，行高与间距对齐原生列表。
+- 🎨 **跟随主题与插槽图标**：复用官方状态圆点、`sidebar.session.row.leading` / `sidebar.session.row.trailing` 会话行图标插槽、相对时间与 `--dsw-*` 变量，行高与间距对齐原生列表；空闲会话显示前导插槽，运行/待处理等状态仍以状态圆点优先，悬停时尾部图标与原生行一致隐藏。
 - 🧹 **完整清理**：支持折叠、加载与空列表提示；禁用插件时移除样式、portal、观察器与行监听。
 
 ## 🛠️ 开发
