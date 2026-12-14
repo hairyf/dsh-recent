@@ -106,7 +106,9 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
     throw new Error('DSH page must be opened before inspecting Recent')
 
   const recent = page.getByRole('region', { name: 'Recent', exact: true })
-  await recent.waitFor({ state: 'visible' })
+  await recent.waitFor({ state: 'visible' }).catch((error) => {
+    throw new Error(`${error}\n${sessions.get(context.sessionId)?.errors().join('\n')}`)
+  })
   const overflow = recent.getByRole('button', { name: 'Show 5 more sessions' })
   await overflow.click()
   await page.waitForFunction(() => document.querySelectorAll('.dsh-recent-row').length === 10)

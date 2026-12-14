@@ -17,10 +17,10 @@
 
 开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-下载 [v0.1.3 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.3/dsh-recent-0.1.3.tgz)，在下载目录运行以下命令安装到 `web` profile：
+下载 [v0.1.4 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.4/dsh-recent-0.1.4.tgz)，在下载目录运行以下命令安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.1.3.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.4.tgz
 ```
 
 也可以从源码构建本地插件包后安装：
@@ -29,7 +29,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.3.tgz
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-dsh plugin --profile web add ./dsh-recent-0.1.3.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.4.tgz
 ```
 
 - 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **插件** 页中查看或停用，插件 ID 为 `dsh-recent`。

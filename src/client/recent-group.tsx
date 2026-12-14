@@ -1,13 +1,13 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
-import type { RecentGroupProps, RecentStandardProps } from './types'
+import type { RecentGroupProps, RecentStandardProps, RunStarts } from './types'
 import { IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
 import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from './dom'
 import { RecentIcon } from './icons'
-import { recentSessions, selectedSession } from './recent'
+import { recentSessions, selectedSession, trackRunStarts } from './recent'
 import { RecentRow } from './recent-row'
 
 function useVisibilityOption(key: string, initial: boolean): readonly [boolean, () => void] {
@@ -31,11 +31,20 @@ function useVisibilityOption(key: string, initial: boolean): readonly [boolean, 
   }] as const
 }
 
-export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useRunStarts, usePanelInfo, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale, ...rest }: RecentGroupProps): ReactPortal | null {
+export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, usePanelInfo, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, open, start, resolveDefault, locale, ...rest }: RecentGroupProps): ReactPortal | null {
   const list = useSessions(s => s)
   const workspace = useWorkspaces(s => s)
   const statuses = useSessionStatus(s => s)
-  const runStarts = useRunStarts(s => s)
+  const previousStatuses = useRef(statuses)
+  const [runStarts, setRunStarts] = useState<RunStarts>(() => new Map())
+  useLayoutEffect(() => {
+    const previous = previousStatuses.current
+    previousStatuses.current = statuses
+    if (previous !== statuses) {
+      const now = Date.now()
+      setRunStarts(starts => trackRunStarts(starts, previous, statuses, now))
+    }
+  }, [statuses])
   const panelActive = usePanelInfo(s => s.activePanelId !== null)
   const language = useSyncExternalStore(fn => locale.subscribe(fn), () => locale.getSnapshot()).active
   const zh = language.startsWith('zh')
