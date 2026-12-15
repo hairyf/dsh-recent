@@ -38,8 +38,8 @@ export async function seedRecentSessions(home: string, demoTitles?: readonly str
     // Only header-observable shapes are seeded: the official cold list derives
     // `blank` from the projection cache, which a seeded Session never writes,
     // so a seeded blank Session would be indistinguishable from a normal one.
-    for (let index = 0; index < (demoTitles?.length ?? 13); index++) {
-      const subagent = subagentSessionId !== undefined && index === 12
+    for (let index = 0; index < (demoTitles?.length ?? 18); index++) {
+      const subagent = subagentSessionId !== undefined && index === 17
       const number = String(index + 1).padStart(2, '0')
       const sessionId = subagent ? subagentSessionId : `recent-${demoTitles ? 'demo' : 'e2e'}-${number}`
       const id = SessionId(sessionId)
@@ -50,7 +50,7 @@ export async function seedRecentSessions(home: string, demoTitles?: readonly str
       const header = buildSessionHeader(id, {
         createdAt,
         cwd: workspacePath,
-        ...(subagent ? { origin: 'subagent', delegationDepth: 1, parentSession: SessionId('recent-e2e-12') } as const : {}),
+        ...(subagent ? { origin: 'subagent', delegationDepth: 1, parentSession: SessionId('recent-e2e-17') } as const : {}),
       })
       const events: SessionEvent[] = []
       const next = (): Pick<SessionEvent, 'seq' | 'time'> => ({ seq: SessionSeq(events.length), time: createdAt + events.length })

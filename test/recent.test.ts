@@ -8,13 +8,14 @@ import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { expect, it } from 'vitest'
 import { RECENT_LIMIT } from '../src/client/constants'
 import { recentSessions, selectedSession } from '../src/client/recent'
-import { LAST_ACTIVITY_AT } from '../src/constants'
+import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../src/constants'
 import { apply } from '../src/index'
 
 it('replays queued messages and work within an existing turn without counting bookkeeping', async () => {
   let projection!: ProjectionDefinition<typeof LAST_ACTIVITY_AT, number>
   await apply({ sessionProjections: { register: (value: typeof projection) => {
-    projection = value
+    if (value.key === LAST_ACTIVITY_AT)
+      projection = value
   } } } as unknown as Context)
   expect(projection.key).toBe(LAST_ACTIVITY_AT)
   expect(projection.stateVersion).toBe(2)
@@ -54,7 +55,7 @@ it('projects durable recent activity without retaining or mutating the catalog',
     row('child', 500, { parentId: SessionId('a') }),
     row('agent', 500, { origin: 'subagent' }),
     row('side', 500, { origin: 'side' }),
-    ...Array.from({ length: 12 }, (_, i) => row(`older-${i}`, -i)),
+    ...Array.from({ length: RECENT_LIMIT + 1 }, (_, i) => row(`older-${i}`, -i)),
   ]
   const list: SessionListState = {
     ids: rows.map(row => row.id),
@@ -71,9 +72,10 @@ it('projects durable recent activity without retaining or mutating the catalog',
     error: null,
   }
   const original = structuredClone(list)
-  const pinned = recentSessions({ list, workspace }, [SessionId('older-11'), SessionId('archived'), SessionId('old')])
+  const outside = SessionId(`older-${RECENT_LIMIT}`)
+  const pinned = recentSessions({ list, workspace }, [outside, SessionId('archived'), SessionId('old')])
   expect(pinned[0]?.id).toBe('old')
-  expect(pinned.some(row => row.id === 'older-11')).toBe(false)
+  expect(pinned.some(row => row.id === outside)).toBe(false)
   expect(pinned).toHaveLength(RECENT_LIMIT)
   expect(recentSessions({ list, workspace }).map(row => row.id)).toEqual([
     'a',
@@ -85,17 +87,29 @@ it('projects durable recent activity without retaining or mutating the catalog',
   expect(selectedSession(list, false)).toBe('retained-only')
   expect(selectedSession(list, true)).toBeUndefined()
   expect(recentSessions({ list: { ...list, ids: [] }, workspace })).toEqual([])
-  const notified = list.byId[SessionId('older-11')]!
+  const notified = list.byId[outside]!
   const updated = { ...notified, projectionValues: { [LAST_ACTIVITY_AT]: 200 } }
   const refreshed = { ...list, byId: { ...list.byId, [notified.id]: updated } }
   expect(recentSessions({ list: refreshed, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 200 })
-  expect(updated.updatedAt).toBe(-11)
+  expect(updated.updatedAt).toBe(-RECENT_LIMIT)
   const live = { ...list, projectionsBySession: { [notified.id]: { values: { [LAST_ACTIVITY_AT]: 300 }, state: 'ready' as const, error: null } } }
   expect(recentSessions({ list: live, workspace })[0]).toMatchObject({ id: notified.id, updatedAt: 300 })
 })
 
-it('selects active rows before truncating and reorders them on live activity, ahead of idle pins', () => {
-  const ids = Array.from({ length: 14 }, (_, i) => SessionId(`row-${i}`))
+it('advances the running sort key only at turn boundaries', async () => {
+  let projection!: ProjectionDefinition<typeof TURN_STARTED_AT, number>
+  await apply({ sessionProjections: { register: (value: typeof projection) => {
+    if (value.key === TURN_STARTED_AT)
+      projection = value
+  } } } as unknown as Context)
+  const start = projection.apply(0, { type: 'turn/start', seq: SessionSeq(1), time: 100, data: { turn: 1 } })
+  expect(start).toBe(100)
+  expect(projection.apply(start, { type: 'step/start', seq: SessionSeq(2), time: 150, data: { turn: 1, step: 2 } })).toBe(100)
+  expect(projection.apply(start, { type: 'turn/start', seq: SessionSeq(3), time: 200, data: { turn: 2 } })).toBe(200)
+})
+
+it('keeps active rows ahead of idle pins without swapping on intermediate activity', () => {
+  const ids = Array.from({ length: RECENT_LIMIT + 4 }, (_, i) => SessionId(`row-${i}`))
   const [first, second, waiting, pin] = ids
   const list: SessionListState = {
     ids,
@@ -108,10 +122,18 @@ it('selects active rows before truncating and reorders them on live activity, ah
   const statuses = new Map<SessionId, SessionStatus>([[first, status], [waiting, { ...status, running: false, pendingInteraction: { key: 'request', kind: 'approval', sessionId: waiting } }]])
   const pins = [first, ids[9], pin]
   const rows = (): SessionId[] => recentSessions({ list, workspace, statuses }, pins).map(row => row.id)
-  expect(rows().slice(0, 5)).toEqual([waiting, second, first, ids[9], ids[13]])
-  list.projectionsBySession = { [first]: { values: { [LAST_ACTIVITY_AT]: 8 }, state: 'ready', error: null } }
-  expect(rows().slice(0, 3)).toEqual([first, waiting, second])
+  expect(rows().slice(0, 5)).toEqual([waiting, second, first, ids[9], ids.at(-1)])
+  list.byId[first] = { ...list.byId[first]!, updatedAt: 50, projectionValues: { [TURN_STARTED_AT]: 3 } }
+  list.projectionsBySession = {
+    [first]: { values: { [LAST_ACTIVITY_AT]: 60 }, state: 'ready', error: null },
+    [second]: { values: { [TURN_STARTED_AT]: 4 }, state: 'ready', error: null },
+  }
+  expect(rows().slice(0, 3)).toEqual([second, first, waiting])
+  list.projectionsBySession = { ...list.projectionsBySession, [first]: { values: { [TURN_STARTED_AT]: 70 }, state: 'ready', error: null } }
+  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
+  list.projectionsBySession = { ...list.projectionsBySession, [second]: { values: { [TURN_STARTED_AT]: 4, [LAST_ACTIVITY_AT]: 80 }, state: 'ready', error: null } }
+  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
   statuses.set(second, { ...status, running: false, completionUnread: true })
-  expect(rows()).not.toContain(second)
+  expect(rows().slice(0, 4)).toEqual([first, waiting, ids[9], second])
   expect(rows()).toHaveLength(RECENT_LIMIT)
 })

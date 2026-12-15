@@ -20,7 +20,7 @@ export function mountRecentStyles() {
 .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { display: none; transition: transform 150ms var(--ds-ease-in-out, ease-in-out); }
 .dsh-recent .dsh-recent-list { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms ease-out, opacity 100ms ease-out, visibility 0s; }
 .dsh-recent .dsh-recent-list[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
-.dsh-recent .dsh-recent-content { min-height: 0; min-width: 0; overflow: hidden; }
+.dsh-recent .dsh-recent-content { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dsh-recent .dsh-recent-list, .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { transition: none; }
 }

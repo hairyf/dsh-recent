@@ -13,6 +13,7 @@ import { createRecentPins } from '../src/client/session-actions'
 import { mountRecentStyles } from '../src/client/styles'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
+  AnimatedRows: ({ children }: { children: React.ReactNode }) => children,
   IconArchiveOutlineRegular: () => null,
   IconEllipsisOutlineRegular: () => null,
   IconNewChatOutlineRegular: () => null,

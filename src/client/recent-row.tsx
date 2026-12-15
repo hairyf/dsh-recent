@@ -15,7 +15,7 @@ export function RecentRow({ row, title, selected, pinned, pins, menus, slots, us
   const target = { kind: MENU_TARGET, value } as const
   const slotProps = { sessionId: row.id, standard, locale, renderFactorySlot, slots }
   return (
-    <div className="dsh-recent-row" data-dsh-recent-session={row.id}>
+    <div className="dsh-recent-row" data-dsh-recent-session={row.id} data-row-key={row.id}>
       <button
         type="button"
         className="dsh-recent-open"

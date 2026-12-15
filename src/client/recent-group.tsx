@@ -1,7 +1,7 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
 import type { RecentGroupProps, RecentStandardProps } from './types'
-import { IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { AnimatedRows, IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
@@ -173,7 +173,12 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
         </div>
       </div>
       <div className="dsh-recent-list" ref={content} id={contentId} inert={!expanded}>
-        <div className="dsh-recent-content">
+        <AnimatedRows
+          className="dsh-recent-content"
+          rowKeys={ready && workspace.state !== 'error' ? visible.map(row => row.id) : []}
+          ready={ready && workspace.state !== 'error' && expanded && !closing}
+          resetKey={`${expanded}/${showAll}`}
+        >
           {workspace.state === 'error'
             ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
             : !ready
@@ -194,7 +199,7 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
               {showAll || closing ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
             </button>
           )}
-        </div>
+        </AnimatedRows>
       </div>
       {error && <p className="dsh-recent-message" role="alert">{zh ? '打开会话失败，请重试' : 'Could not open session; please try again'}</p>}
     </section>,

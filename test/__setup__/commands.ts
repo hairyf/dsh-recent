@@ -109,9 +109,9 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   await recent.waitFor({ state: 'visible' }).catch((error) => {
     throw new Error(`${error}\n${sessions.get(context.sessionId)?.errors().join('\n')}`)
   })
-  const overflow = recent.getByRole('button', { name: 'Show 5 more sessions' })
+  const overflow = recent.getByRole('button', { name: 'Show 10 more sessions' })
   await overflow.click()
-  await page.waitForFunction(() => document.querySelectorAll('.dsh-recent-row').length === 10)
+  await page.waitForFunction(() => document.querySelectorAll('.dsh-recent-row').length === 15)
   const titles = await recent.locator('.dsh-recent-row .dsh-recent-title').allTextContents()
   // Cold sessions can share a fallback title; compare identities instead.
   const sessionIds = await recent.locator('.dsh-recent-row').evaluateAll(

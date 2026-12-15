@@ -38,9 +38,14 @@ describe('recent on official DSH 0.3.0-alpha.1', () => {
     expect(state.menuItems).toEqual(['Hide other workspaces', 'Hide default workspace'])
     expect(state.searchRestored).toBe(true)
     expect(state.started).toBe(true)
-    // Newest first; only the ten most recent ordinary Sessions are listed, so the
+    // Newest first; only the fifteen most recent ordinary Sessions are listed, so the
     // oldest two seeded Sessions and the subagent Session are excluded.
     expect(state.sessionIds).toEqual([
+      'recent-e2e-17',
+      'recent-e2e-16',
+      'recent-e2e-15',
+      'recent-e2e-14',
+      'recent-e2e-13',
       'recent-e2e-12',
       'recent-e2e-11',
       'recent-e2e-10',
@@ -52,7 +57,7 @@ describe('recent on official DSH 0.3.0-alpha.1', () => {
       'recent-e2e-04',
       'recent-e2e-03',
     ])
-    expect(state.titles).toHaveLength(10)
+    expect(state.titles).toHaveLength(15)
     expect(state.titles.every(title => title.length > 0)).toBe(true)
     expect(state.collapsed).toBe(true)
     expect(state.expanded).toBe(true)

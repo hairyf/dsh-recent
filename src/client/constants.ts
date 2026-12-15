@@ -1,5 +1,5 @@
 export const PLUGIN_ID = 'dsh-recent'
-export const RECENT_LIMIT = 10
+export const RECENT_LIMIT = 15
 export const PAGE_SIZE = 5
 export const GROUP_EXPANDED = 'dsh-recent.expanded'
 export const LIST_EXPANDED = 'dsh-recent.list-expanded'

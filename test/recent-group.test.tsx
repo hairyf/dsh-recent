@@ -13,6 +13,7 @@ import { createRecentPins } from '../src/client/session-actions'
 import { mountRecentStyles } from '../src/client/styles'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
+  AnimatedRows: ({ children, className, rowKeys }: { children: React.ReactNode, className: string, rowKeys: string[] }) => <div className={className} data-keys={rowKeys.join(',')}>{children}</div>,
   IconTriangleRightFillRegular: () => null,
   IconNewChatOutlineRegular: () => null,
   IconEllipsisOutlineRegular: () => null,
@@ -84,6 +85,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
   try {
     await act(async () => root.render(<RecentGroup {...props} />))
     const row = document.querySelector<HTMLButtonElement>('.dsh-recent-open')!
+    expect(document.querySelector('.dsh-recent-content')?.getAttribute('data-keys')).toBe(Array.from(document.querySelectorAll('.dsh-recent-row'), row => row.getAttribute('data-row-key')).join(','))
     expect(body.previousElementSibling?.className).toBe('dsh-recent')
     expect(document.querySelector('.dsh-recent-toggle')?.textContent).toBe('Recent')
     localeSnapshot.active = 'zh-CN'
