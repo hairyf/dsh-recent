@@ -2,6 +2,7 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { IWorkspaces, WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import type { ContextMenus } from '@deepseek-ai/dsh-client-ui-context-menu/client'
+import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { PropsRenderFactories, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
@@ -34,12 +35,14 @@ export type RecentStandardProps = Omit<PropsRuntime<typeof SESSION_LEADING_SLOT>
 export type RecentRowProps = Pick<RecentGroupProps, 'locale' | 'pins' | 'menus' | 'slots' | 'useContextMenu' | 'useSessionAccess' | 'renderFactorySlot'> & {
   row: SessionSummary
   title: string
+  workspaceName?: string
   selected: boolean
   pinned: boolean
   open: (id: SessionId) => void
-  state: 'warning' | 'ongoing' | 'done' | 'idle'
+  state: StateDotState
   status: string
   time: string
+  hoverTime: string
   standard: RecentStandardProps
 }
 export interface RecentState {

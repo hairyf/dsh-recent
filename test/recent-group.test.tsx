@@ -14,6 +14,13 @@ import { mountRecentStyles } from '../src/client/styles'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
   AnimatedRows: ({ children, className, rowKeys }: { children: React.ReactNode, className: string, rowKeys: string[] }) => <div className={className} data-keys={rowKeys.join(',')}>{children}</div>,
+  HoverCardGroup: ({ children, className }: { children: React.ReactNode, className?: string }) => <div className={className}>{children}</div>,
+  HoverCard: ({ anchor, content, disabled, grouped, openDelayMs, copyText }: { anchor: React.ReactNode, content: React.ReactNode, disabled?: boolean, grouped?: boolean, openDelayMs?: number, copyText?: string }) => (
+    <span data-testid="hover-card" data-disabled={String(Boolean(disabled))} data-grouped={String(Boolean(grouped))} data-delay={String(openDelayMs ?? '')} data-copy={copyText ?? ''}>
+      {anchor}
+      <div data-testid="hover-card-content">{content}</div>
+    </span>
+  ),
   IconTriangleRightFillRegular: () => null,
   IconNewChatOutlineRegular: () => null,
   IconEllipsisOutlineRegular: () => null,
@@ -39,7 +46,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
   const id = SessionId('recent-session')
   const list: SessionListState = {
     ids: [id],
-    byId: { [id]: { id, displayTitle: 'Recent task', updatedAt: Date.now(), running: true, blank: false, retainedBy: { mainView: 1 } } },
+    byId: { [id]: { id, title: 'Recent task', displayTitle: 'Recent task', cwd: '/workspace', updatedAt: Date.now(), running: true, blank: false, retainedBy: { mainView: 1 } } },
     phase: 'ready',
     projectionsBySession: {},
   }
@@ -50,6 +57,9 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
   const open = vi.fn()
   const start = vi.fn()
   const resolveDefault = vi.fn().mockResolvedValue(automatic)
+  const openerListeners = new Set<() => void>()
+  let activeOpener: string | null = null
+  let capturedOpener: string | undefined
   // Only the standard hooks consumed by this component are needed in this isolated Slot harness.
   const props = {
     useSessions: selector => selector(list),
@@ -58,9 +68,22 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     usePanelInfo: selector => selector({ activePanelId: null }),
     pins: createRecentPins(),
     useSessionAccess: () => false,
-    useContextMenu: () => ({ getTriggerProps: () => ({}) }),
+    useContextMenu: () => ({
+      getTriggerProps: (_target, _handlers, opener) => {
+        capturedOpener = opener
+        return {}
+      },
+    }),
     renderFactorySlot: () => null,
-    menus: {},
+    menus: {
+      opener: {
+        getSnapshot: () => activeOpener,
+        subscribe: (listener: () => void) => {
+          openerListeners.add(listener)
+          return () => openerListeners.delete(listener)
+        },
+      },
+    },
     slots: {
       subscribe: () => () => {},
       getVersion: () => 0,
@@ -69,7 +92,18 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     open,
     start,
     resolveDefault,
-    locale: { subscribe: () => () => {}, getSnapshot: () => localeSnapshot, bind: () => () => 'Sessions' },
+    locale: {
+      subscribe: () => () => {},
+      getSnapshot: () => localeSnapshot,
+      bind: () => (key: string) => ({
+        'section.sessions': 'Sessions',
+        'status.running': 'Running',
+        'status.idle': 'Idle',
+        'time.now': 'now',
+        'workspace.defaultName': 'Default workspace',
+        'group.ungrouped': 'Ungrouped',
+      }[key] ?? key),
+    },
   } as RecentGroupProps
   const tree = document.createElement('div')
   tree.setAttribute('role', 'tree')
@@ -97,6 +131,28 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     const loaded = { ...props, useWorkspaces: selector => selector({ ...workspace, items: [automatic] }) } as RecentGroupProps
     await act(async () => root.render(<RecentGroup {...loaded} />))
     expect(resolveDefault).toHaveBeenCalledOnce()
+    expect(row.getAttribute('title')).toBeNull()
+    const hoverCard = document.querySelector<HTMLElement>('[data-testid="hover-card"]')!
+    expect(hoverCard.getAttribute('data-grouped')).toBe('true')
+    expect(hoverCard.getAttribute('data-delay')).toBe('800')
+    expect(hoverCard.getAttribute('data-copy')).toBe('Recent task')
+    expect(hoverCard.getAttribute('data-disabled')).toBe('false')
+    expect(hoverCard.querySelector('.dsh-recent-hover-title')?.textContent).toBe('Recent task')
+    expect(hoverCard.querySelector('.dsh-recent-hover-workspace')?.textContent).toBe('Renamed')
+    expect(hoverCard.querySelector('.dsh-recent-hover-time')?.textContent).toBe('now')
+    expect(hoverCard.querySelector('.dsh-recent-hover-status')?.textContent).toBe('Running')
+    activeOpener = capturedOpener ?? null
+    await act(async () => {
+      for (const listener of openerListeners)
+        listener()
+    })
+    expect(hoverCard.getAttribute('data-disabled')).toBe('true')
+    activeOpener = null
+    await act(async () => {
+      for (const listener of openerListeners)
+        listener()
+    })
+    expect(hoverCard.getAttribute('data-disabled')).toBe('false')
     expect(getComputedStyle(tree.firstElementChild!).display).toBe('none')
     expect(getComputedStyle(tree.lastElementChild!).display).not.toBe('none')
     const defaultOption = document.querySelector<HTMLButtonElement>('[aria-pressed]')!

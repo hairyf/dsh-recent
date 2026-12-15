@@ -1,13 +1,13 @@
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
-import type { RecentGroupProps, RecentStandardProps } from './types'
-import { AnimatedRows, IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { RecentGroupProps, RecentRowProps, RecentStandardProps } from './types'
+import { AnimatedRows, HoverCardGroup, IconEllipsisOutlineRegular, IconNewChatOutlineRegular, IconTriangleRightFillRegular, Menu, relativeTime } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
 import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from './dom'
 import { RecentIcon } from './icons'
-import { recentSessions, selectedSession } from './recent'
+import { recentSessions, selectedSession, sessionWorkspaceNames } from './recent'
 import { RecentRow } from './recent-row'
 
 function useVisibilityOption(key: string, initial: boolean): readonly [boolean, () => void] {
@@ -43,6 +43,8 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const treeLabel = t('section.sessions')
   const more = t('actions.workspace.aria', { name: groupLabel })
   const newSession = t('actions.newSession')
+  const defaultWorkspaceName = t('workspace.defaultName')
+  const ungroupedName = t('group.ungrouped')
   const [mount, setMount] = useState<HTMLElement | null>(null)
   const [expanded, toggleExpanded] = useVisibilityOption(GROUP_EXPANDED, true)
   const [showAll, toggleAll] = useVisibilityOption(LIST_EXPANDED, false)
@@ -58,6 +60,10 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const [error, setError] = useState(false)
   const currentId = useMemo(() => selectedSession(list, panelActive), [list, panelActive])
   const rows = useMemo(() => recentSessions({ list, workspace, statuses }, pinned), [list, workspace, statuses, pinned])
+  const workspaceNames = useMemo(
+    () => sessionWorkspaceNames(workspace.items, rows, defaultWorkspaceName, ungroupedName),
+    [workspace.items, rows, defaultWorkspaceName, ungroupedName],
+  )
   const visible = showAll || closing ? rows : rows.slice(0, PAGE_SIZE)
   const standard = { useSessions, useWorkspaces, useSessionStatus, usePanelInfo, useSessionAccess, useContextMenu, ...rest } as RecentStandardProps
   const rowProps = { pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard }
@@ -173,33 +179,57 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
         </div>
       </div>
       <div className="dsh-recent-list" ref={content} id={contentId} inert={!expanded}>
-        <AnimatedRows
-          className="dsh-recent-content"
-          rowKeys={ready && workspace.state !== 'error' ? visible.map(row => row.id) : []}
-          ready={ready && workspace.state !== 'error' && expanded && !closing}
-          resetKey={`${expanded}/${showAll}`}
-        >
-          {workspace.state === 'error'
-            ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
-            : !ready
-                ? <p className="dsh-recent-message" role="status">{zh ? '加载中…' : 'Loading…'}</p>
-                : rows.length === 0
-                  ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
-                  : visible.map((row) => {
-                      const status = statuses.get(row.id)
-                      const state = status?.pendingInteraction ? 'warning' : (status?.running ?? row.running) ? 'ongoing' : status?.completionUnread ? 'done' : 'idle'
-                      const label = state === 'warning' ? (zh ? '等待处理' : 'Needs attention') : state === 'ongoing' ? (zh ? '运行中' : 'Running') : state === 'done' ? (zh ? '已完成' : 'Completed') : (zh ? '空闲' : 'Idle')
-                      const bucket = relativeTime(row.updatedAt, Date.now())
-                      const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
-                      const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
-                      return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} />
-                    })}
-          {ready && rows.length > PAGE_SIZE && (
-            <button type="button" className="dsh-recent-overflow" aria-expanded={showAll} onClick={toggleAll}>
-              {showAll || closing ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
-            </button>
-          )}
-        </AnimatedRows>
+        <HoverCardGroup className="dsh-recent-hover-group">
+          <AnimatedRows
+            className="dsh-recent-content"
+            rowKeys={ready && workspace.state !== 'error' ? visible.map(row => row.id) : []}
+            ready={ready && workspace.state !== 'error' && expanded && !closing}
+            resetKey={`${expanded}/${showAll}`}
+          >
+            {workspace.state === 'error'
+              ? <p className="dsh-recent-message" role="status">{zh ? '无法加载最近会话' : 'Could not load recent sessions'}</p>
+              : !ready
+                  ? <p className="dsh-recent-message" role="status">{zh ? '加载中…' : 'Loading…'}</p>
+                  : rows.length === 0
+                    ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
+                    : visible.map((row) => {
+                        const status = statuses.get(row.id)
+                        const pendingKind = status?.pendingInteraction?.kind
+                        const state: RecentRowProps['state'] = pendingKind
+                          ? 'warning'
+                          : (status?.running ?? row.running)
+                              ? 'ongoing'
+                              : status?.completionUnread
+                                ? (status.completionFailed ? 'error' : 'done')
+                                : 'idle'
+                        const label = pendingKind === 'approval'
+                          ? t('status.waitingApproval')
+                          : pendingKind === 'plan-review'
+                            ? t('status.planReview')
+                            : pendingKind === 'question'
+                              ? t('status.waitingAnswer')
+                              : state === 'warning'
+                                ? t('status.waitingApproval')
+                                : state === 'ongoing'
+                                  ? t('status.running')
+                                  : state === 'error'
+                                    ? t('status.failed')
+                                    : state === 'done'
+                                      ? t('status.unread')
+                                      : t('status.idle')
+                        const bucket = relativeTime(row.updatedAt, Date.now())
+                        const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
+                        const hoverTime = bucket.unit === 'now' ? t('time.now') : t('time.ago', { t: time })
+                        const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
+                        return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} workspaceName={workspaceNames.get(row.id)} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} hoverTime={hoverTime} />
+                      })}
+            {ready && rows.length > PAGE_SIZE && (
+              <button type="button" className="dsh-recent-overflow" aria-expanded={showAll} onClick={toggleAll}>
+                {showAll || closing ? t('sessions.collapse') : t('sessions.expand', { n: rows.length - visible.length })}
+              </button>
+            )}
+          </AnimatedRows>
+        </HoverCardGroup>
       </div>
       {error && <p className="dsh-recent-message" role="alert">{zh ? '打开会话失败，请重试' : 'Could not open session; please try again'}</p>}
     </section>,

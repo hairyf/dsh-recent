@@ -20,6 +20,7 @@ export function mountRecentStyles() {
 .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { display: none; transition: transform 150ms var(--ds-ease-in-out, ease-in-out); }
 .dsh-recent .dsh-recent-list { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 200ms ease-out, opacity 100ms ease-out, visibility 0s; }
 .dsh-recent .dsh-recent-list[inert] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 200ms; }
+.dsh-recent .dsh-recent-hover-group { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 .dsh-recent .dsh-recent-content { position: relative; min-height: 0; min-width: 0; overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .dsh-recent .dsh-recent-list, .dsh-recent .dsh-recent-toggle .dsh-recent-leading svg:last-child { transition: none; }
@@ -55,6 +56,11 @@ export function mountRecentStyles() {
 .dsh-recent button:focus-visible { outline: 2px solid var(--dsw-alias-label-primary); outline-offset: -2px; }
 .dsh-recent .dsh-recent-message { margin: 4px 8px 8px 28px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }
 .dsh-recent .dsh-recent-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.dsh-recent-hover { display: flex; flex-direction: column; gap: 8px; }
+.dsh-recent-hover .dsh-recent-hover-title { font-size: 14px; line-height: 20px; color: var(--dsw-alias-hovercard-label-primary); overflow-wrap: break-word; }
+.dsh-recent-hover .dsh-recent-hover-workspace { font-size: 12px; line-height: 16px; color: var(--dsw-alias-hovercard-label-secondary); overflow-wrap: break-word; }
+.dsh-recent-hover .dsh-recent-hover-time { font-size: 12px; line-height: 16px; color: var(--dsw-alias-hovercard-label-secondary); }
+.dsh-recent-hover .dsh-recent-hover-status { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 20px; color: var(--dsw-alias-hovercard-label-tertiary); }
 `
   document.head.append(style)
   return () => style.remove()

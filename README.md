@@ -17,10 +17,10 @@
 
 开发与测试固定使用官方 DSH **`0.3.0-alpha.1`**，插件兼容范围为 `^0.3.0-alpha.1`。
 
-下载 [v0.1.6 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.6/dsh-recent-0.1.6.tgz)，在下载目录运行以下命令安装到 `web` profile：
+下载 [v0.1.7 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.7/dsh-recent-0.1.7.tgz)，在下载目录运行以下命令安装到 `web` profile：
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.1.6.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.7.tgz
 ```
 
 也可以从源码构建本地插件包后安装：
@@ -29,7 +29,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.6.tgz
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-dsh plugin --profile web add ./dsh-recent-0.1.6.tgz
+dsh plugin --profile web add ./dsh-recent-0.1.7.tgz
 ```
 
 - 安装后由 `cordis.patch.yml` 挂载到 profile，可在 **插件** 页中查看或停用，插件 ID 为 `dsh-recent`。
@@ -42,6 +42,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.6.tgz
 - **工作区操作**：点击「最近活动」折叠或展开。悬停或聚焦标题行可使用「… → 隐藏其他工作区」，再次选择可恢复；「新会话」沿用 DSH 当前或最近的工作区。
 - **隐藏默认工作区**：默认开启，仅隐藏 DSH 自动创建的工作区分组，不按目录名称匹配。两个隐藏选项独立保存在当前浏览器中，不影响「最近活动」中的会话或搜索结果。
 - **原生搜索**：使用「工作区」标题旁的搜索按钮。输入关键词后由 DSH 显示统一搜索结果，清空后恢复「最近活动」和原先的显示状态。隐藏其他工作区不限制搜索范围。
+- **悬停查看工作区**：鼠标停在会话上时，官方悬浮卡片会显示会话标题、工作区名称、更新时间和状态。同名工作区会附上用于区分的路径后缀。
 - **会话操作**：悬停显示「…」、归档和图钉。菜单与图钉仅在当前浏览器的最近 15 个会话内置顶，不影响原工作区。归档使用 DSH 的会话操作，会影响原会话。
 - **独立高亮**：鼠标移到哪一行就只高亮那一行，选中背景只显示在打开会话的列表里。
 - 🧭 **官方导航**：点击走官方 `uiWorkspace.openSession`，打开全局面板时取消高亮。

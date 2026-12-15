@@ -7,13 +7,20 @@ import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it, vi } from 'vitest'
-import { SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from '../src/client/constants'
+import { SESSION_HOVER_SLOT, SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from '../src/client/constants'
 import { RecentGroup } from '../src/client/recent-group'
 import { createRecentPins } from '../src/client/session-actions'
 import { mountRecentStyles } from '../src/client/styles'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
   AnimatedRows: ({ children }: { children: React.ReactNode }) => children,
+  HoverCardGroup: ({ children }: { children: React.ReactNode }) => children,
+  HoverCard: ({ anchor, content }: { anchor: React.ReactNode, content: React.ReactNode }) => (
+    <>
+      {anchor}
+      <div data-testid="hover-card-content">{content}</div>
+    </>
+  ),
   IconArchiveOutlineRegular: () => null,
   IconEllipsisOutlineRegular: () => null,
   IconNewChatOutlineRegular: () => null,
@@ -118,9 +125,14 @@ it('renders official session row decoration slots with injected hooks and follow
     component: ({ sessionId }: { sessionId: string }) => <span data-testid="trailing-icon">{sessionId}</span>,
     options: { id: 'panel-row', order: 10 },
   } as unknown as StoredEntry
+  const hover = {
+    component: ({ sessionId }: { sessionId: string }) => <span data-testid="hover-slot">{sessionId}</span>,
+    options: { id: 'schedule-hover', order: 10 },
+  } as unknown as StoredEntry
   const fixture = createSlotFixture({
     [SESSION_LEADING_SLOT]: [leading],
     [SESSION_TRAILING_SLOT]: [trailing],
+    [SESSION_HOVER_SLOT]: [hover],
   })
   const localeSnapshot = { active: 'en', revision: 0 }
   const locale = {
@@ -162,6 +174,7 @@ it('renders official session row decoration slots with injected hooks and follow
     expect(runningRow.querySelector('[data-testid="state-dot"]')).not.toBeNull()
     expect(idleRow.querySelector('.dsh-recent-rest [data-testid="trailing-icon"]')?.textContent).toBe(idleId)
     expect(runningRow.querySelector('.dsh-recent-rest [data-testid="trailing-icon"]')?.textContent).toBe(runningId)
+    expect(Array.from(document.querySelectorAll('[data-testid="hover-slot"]'), el => el.textContent)).toEqual([runningId, idleId])
     catalog = { label: 'active' }
     await act(async () => {
       for (const listener of catalogListeners)

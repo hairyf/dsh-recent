@@ -1,26 +1,31 @@
 import type { ReactElement } from 'react'
 import type { RecentRowProps } from './types'
-import { IconArchiveOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
-import { useId } from 'react'
-import { ARCHIVE_ACCESS, MENU_BUTTON, MENU_TARGET, SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from './constants'
+import { HoverCard, IconArchiveOutlineRegular, IconPinFillRegular, IconPinOutlineRegular, StateDot, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import { useId, useSyncExternalStore } from 'react'
+import { ARCHIVE_ACCESS, HOVER_OPEN_DELAY_MS, MENU_BUTTON, MENU_TARGET, SESSION_HOVER_SLOT, SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from './constants'
 import { archiveFromRecent } from './session-actions'
 import { SessionSlotSeat } from './session-slot'
 
-export function RecentRow({ row, title, selected, pinned, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard, open, state, status, time }: RecentRowProps): ReactElement {
+function noop(): void {}
+
+export function RecentRow({ row, title, workspaceName, selected, pinned, pins, menus, slots, useSessionAccess, useContextMenu, renderFactorySlot, locale, standard, open, state, status, time, hoverTime }: RecentRowProps): ReactElement {
   const opener = useId()
   const t = locale.bind('workspace')
   const canArchive = useSessionAccess(row.id, ARCHIVE_ACCESS)
   const { getTriggerProps } = useContextMenu()
+  const menuOpen = useSyncExternalStore(
+    listener => menus.opener?.subscribe(listener) ?? noop,
+    () => menus.opener?.getSnapshot() === opener,
+  )
   const value = { sessionId: row.id, displayTitle: row.title ?? '' }
   const target = { kind: MENU_TARGET, value } as const
   const slotProps = { sessionId: row.id, standard, locale, renderFactorySlot, slots }
-  return (
+  const ownRow = (
     <div className="dsh-recent-row" data-dsh-recent-session={row.id} data-row-key={row.id}>
       <button
         type="button"
         className="dsh-recent-open"
         aria-current={selected ? 'page' : undefined}
-        title={row.cwd ? `${title}\n${row.cwd}` : title}
         onClick={() => open(row.id)}
         {...getTriggerProps(target, undefined, opener)}
       >
@@ -53,5 +58,28 @@ export function RecentRow({ row, title, selected, pinned, pins, menus, slots, us
         </Tooltip>
       </div>
     </div>
+  )
+  return (
+    <HoverCard
+      anchor={ownRow}
+      content={(
+        <div className="dsh-recent-hover">
+          <div className="dsh-recent-hover-title">{title}</div>
+          {workspaceName && <div className="dsh-recent-hover-workspace">{workspaceName}</div>}
+          <div className="dsh-recent-hover-time">{hoverTime}</div>
+          <SessionSlotSeat {...slotProps} slot={SESSION_HOVER_SLOT} />
+          <div className="dsh-recent-hover-status">
+            <StateDot state={state} />
+            <span>{status}</span>
+          </div>
+        </div>
+      )}
+      openDelayMs={HOVER_OPEN_DELAY_MS}
+      grouped
+      disabled={menuOpen}
+      copyText={row.title || undefined}
+      copyLabel={t('copy')}
+      copiedLabel={t('hover.copied')}
+    />
   )
 }

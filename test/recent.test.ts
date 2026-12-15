@@ -1,13 +1,14 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
+import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { expect, it } from 'vitest'
-import { RECENT_LIMIT } from '../src/client/constants'
-import { recentSessions, selectedSession } from '../src/client/recent'
+import { DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from '../src/client/constants'
+import { recentSessions, selectedSession, sessionWorkspaceNames } from '../src/client/recent'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../src/constants'
 import { apply } from '../src/index'
 
@@ -136,4 +137,47 @@ it('keeps active rows ahead of idle pins without swapping on intermediate activi
   statuses.set(second, { ...status, running: false, completionUnread: true })
   expect(rows().slice(0, 4)).toEqual([first, waiting, ids[9], second])
   expect(rows()).toHaveLength(RECENT_LIMIT)
+})
+
+it('resolves workspace display names for hover cards with disambiguation and fallbacks', () => {
+  const renamedId = SessionId('renamed')
+  const defaultId = SessionId('default')
+  const dupAId = SessionId('dup-a')
+  const dupBId = SessionId('dup-b')
+  const cwdOnlyId = SessionId('cwd-only')
+  const ungroupedId = SessionId('ungrouped')
+  const workspaces: WorkspaceView[] = [
+    { workspaceId: WorkspaceId('ws-renamed'), title: 'DSH Supermesh', path: 'E:\\projects\\dsh-supermesh', sessionIds: [renamedId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-default'), title: DEFAULT_WORKSPACE_DIRECTORY, path: 'C:\\Users\\demo\\Documents\\deepseek-harness\\default-workspace', sessionIds: [defaultId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-a'), title: 'app', path: 'E:\\work\\frontend\\app', sessionIds: [dupAId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-b'), title: 'app', path: 'E:\\work\\backend\\app', sessionIds: [dupBId], createdAt: '', updatedAt: '' },
+  ]
+  const row = (id: SessionId, cwd?: string): SessionSummary => ({
+    id,
+    displayTitle: id,
+    updatedAt: 1,
+    running: false,
+    blank: false,
+    retainedBy: {},
+    cwd,
+  })
+  const names = sessionWorkspaceNames(
+    workspaces,
+    [
+      row(renamedId, 'E:\\projects\\dsh-supermesh'),
+      row(defaultId, 'C:\\Users\\demo\\Documents\\deepseek-harness\\default-workspace'),
+      row(dupAId, 'E:\\work\\frontend\\app'),
+      row(dupBId, 'E:\\work\\backend\\app'),
+      row(cwdOnlyId, '/tmp/loose-project/'),
+      row(ungroupedId),
+    ],
+    '默认工作区',
+    '未分组',
+  )
+  expect(names.get(renamedId)).toBe('DSH Supermesh')
+  expect(names.get(defaultId)).toBe('默认工作区')
+  expect(names.get(dupAId)).toBe('app (frontend\\app)')
+  expect(names.get(dupBId)).toBe('app (backend\\app)')
+  expect(names.get(cwdOnlyId)).toBe('loose-project')
+  expect(names.get(ungroupedId)).toBe('未分组')
 })

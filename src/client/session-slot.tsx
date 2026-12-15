@@ -10,11 +10,11 @@ import type {
 import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ComponentClass, ComponentType, ReactElement, ReactNode } from 'react'
-import type { SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from './constants'
+import type { SESSION_HOVER_SLOT, SESSION_LEADING_SLOT, SESSION_TRAILING_SLOT } from './constants'
 import type { RecentStandardProps } from './types'
 import { Component, createElement, useSyncExternalStore } from 'react'
 
-type SessionRowSlot = typeof SESSION_LEADING_SLOT | typeof SESSION_TRAILING_SLOT
+type SessionRowSlot = typeof SESSION_LEADING_SLOT | typeof SESSION_TRAILING_SLOT | typeof SESSION_HOVER_SLOT
 
 interface SessionSlotSeatProps {
   slot: SessionRowSlot

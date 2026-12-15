@@ -1,8 +1,9 @@
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentState } from './types'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../constants'
-import { RECENT_LIMIT } from './constants'
+import { DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from './constants'
 
 export function recentSessions({ list, workspace, statuses }: RecentState, pins: readonly SessionId[] = []): SessionSummary[] {
   const archived = new Set(workspace.archivedSessionIds)
@@ -31,4 +32,73 @@ export function recentSessions({ list, workspace, statuses }: RecentState, pins:
 
 export function selectedSession(list: RecentState['list'], panelActive: boolean): SessionId | undefined {
   return panelActive ? undefined : Object.values(list.byId).find(row => (row.retainedBy.mainView ?? 0) > 0)?.id
+}
+
+function pathBasename(path: string): string {
+  const trimmed = path.replace(/[\\/]+$/, '')
+  if (!trimmed)
+    return path
+  const index = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
+  return index >= 0 ? trimmed.slice(index + 1) : trimmed
+}
+
+function displayWorkspaceTitle(title: string, defaultWorkspaceLabel: string): string {
+  return title === DEFAULT_WORKSPACE_DIRECTORY ? defaultWorkspaceLabel : title
+}
+
+function distinguishingSuffixes(workspaces: readonly { id: string, title: string, path: string }[]): Map<string, string> {
+  const rows = workspaces.map(workspace => ({ ...workspace, parts: workspace.path.split(/([\\/])/) }))
+  const suffix = (parts: readonly string[], count: number): string => parts.slice(-(2 * count - 1)).join('')
+  const suffixes = new Map<string, string>()
+  for (const row of rows) {
+    const peers = rows.filter(other => other !== row && other.title === row.title)
+    if (peers.length === 0)
+      continue
+    let count = 1
+    while (2 * count - 1 < row.parts.length && (suffix(row.parts, count) === '' || peers.some(peer => suffix(peer.parts, count) === suffix(row.parts, count))))
+      count += 1
+    const resolved = suffix(row.parts, count)
+    if (resolved)
+      suffixes.set(row.id, resolved)
+  }
+  return suffixes
+}
+
+export function sessionWorkspaceNames(
+  workspaces: readonly WorkspaceView[],
+  rows: readonly SessionSummary[],
+  defaultWorkspaceLabel: string,
+  ungroupedLabel: string,
+): Map<SessionId, string> {
+  const normalized = workspaces.map(workspace => ({
+    id: workspace.workspaceId,
+    title: displayWorkspaceTitle(workspace.title, defaultWorkspaceLabel),
+    path: workspace.path,
+    sessionIds: workspace.sessionIds,
+  }))
+  const suffixes = distinguishingSuffixes(normalized)
+  const bySession = new Map<SessionId, string>()
+  for (const workspace of normalized) {
+    const suffix = suffixes.get(workspace.id)
+    const label = suffix ? `${workspace.title} (${suffix})` : workspace.title
+    for (const sessionId of workspace.sessionIds) {
+      if (!bySession.has(sessionId))
+        bySession.set(sessionId, label)
+    }
+  }
+  const names = new Map<SessionId, string>()
+  for (const row of rows) {
+    const owned = bySession.get(row.id)
+    if (owned) {
+      names.set(row.id, owned)
+      continue
+    }
+    if (row.cwd) {
+      const base = pathBasename(row.cwd)
+      names.set(row.id, displayWorkspaceTitle(base, defaultWorkspaceLabel))
+      continue
+    }
+    names.set(row.id, ungroupedLabel)
+  }
+  return names
 }
