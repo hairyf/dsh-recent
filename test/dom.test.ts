@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest'
-import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from '../src/client/dom'
+import { markDefaultWorkspaces, observeNativeSelection, observeRecentMount } from '../src/client/dom'
 
 it('only hands selection back for native navigation, not hover or row actions', () => {
   const root = document.createElement('div')
@@ -21,12 +21,15 @@ it('only hands selection back for native navigation, not hover or row actions', 
 it('marks only the official workspace by identity across rerenders and undoes the mark', async () => {
   document.body.innerHTML = `<div class="dsh-recent"></div><div><div role="tree">
     <div><span><div role="treeitem" aria-expanded="true" data-row-key="workspace:automatic">Renamed</div></span></div>
+    <div><span><div role="treeitem" aria-expanded="false" data-row-key="workspace:agent">代理工作区</div></span></div>
     <div><span><div role="treeitem" aria-expanded="false" data-row-key="workspace:ordinary">Default workspace</div></span></div>
   </div></div>`
   const mount = document.querySelector<HTMLElement>('.dsh-recent')!
   const tree = document.querySelector('[role="tree"]')!
   const group = tree.firstElementChild!
-  const dispose = markDefaultWorkspace(mount, 'automatic')!
+  const agent = tree.children[1]!
+  const dispose = markDefaultWorkspaces(mount, new Set(['automatic', 'agent']))!
+  expect(agent.hasAttribute('data-dsh-recent-default')).toBe(true)
   expect(group.hasAttribute('data-dsh-recent-default')).toBe(true)
   expect(tree.lastElementChild!.hasAttribute('data-dsh-recent-default')).toBe(false)
   const next = document.createElement('div')
@@ -35,6 +38,7 @@ it('marks only the official workspace by identity across rerenders and undoes th
   await vi.waitFor(() => expect(next.hasAttribute('data-dsh-recent-default')).toBe(true))
   expect(group.hasAttribute('data-dsh-recent-default')).toBe(false)
   dispose()
+  expect(agent.hasAttribute('data-dsh-recent-default')).toBe(false)
   expect(next.hasAttribute('data-dsh-recent-default')).toBe(false)
   document.body.replaceChildren()
 })

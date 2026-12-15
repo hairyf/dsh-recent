@@ -1,3 +1,4 @@
+import type { MenuPoint } from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ReactPortal } from 'react'
 import type { RecentGroupProps, RecentRowProps, RecentStandardProps } from './types'
@@ -5,9 +6,9 @@ import { AnimatedRows, HoverCardGroup, IconEllipsisOutlineRegular, IconNewChatOu
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
-import { markDefaultWorkspace, observeNativeSelection, observeRecentMount } from './dom'
+import { markDefaultWorkspaces, observeNativeSelection, observeRecentMount } from './dom'
 import { RecentIcon } from './icons'
-import { recentSessions, selectedSession, sessionWorkspaceNames } from './recent'
+import { defaultWorkspaceIds, recentSessions, selectedSession, sessionWorkspaceNames } from './recent'
 import { RecentRow } from './recent-row'
 
 function useVisibilityOption(key: string, initial: boolean): readonly [boolean, () => void] {
@@ -52,10 +53,11 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const content = useRef<HTMLDivElement>(null)
   const [openedHere, setOpenedHere] = useState<SessionId>()
   const pinned = useSyncExternalStore(pins.subscribe, pins.getSnapshot)
-  const [menuOpen, setMenuOpen] = useState(false)
+  const [menu, setMenu] = useState<boolean | MenuPoint>(false)
   const [hideOthers, toggleOthers] = useVisibilityOption(HIDE_OTHERS, false)
   const [hideDefault, toggleDefault] = useVisibilityOption(HIDE_DEFAULT, true)
   const [defaultId, setDefaultId] = useState<string>()
+  const defaultIds = useMemo(() => defaultWorkspaceIds(workspace.items, defaultId), [workspace.items, defaultId])
   const hasWorkspaces = workspace.phase === 'ready' && workspace.items.length > 0
   const [error, setError] = useState(false)
   const currentId = useMemo(() => selectedSession(list, panelActive), [list, panelActive])
@@ -91,7 +93,7 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   }
 
   useEffect(() => observeRecentMount(treeLabel, (next) => {
-    setMenuOpen(false)
+    setMenu(false)
     setMount(next)
   }), [treeLabel])
   useEffect(() => {
@@ -111,9 +113,9 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
     return () => controller.abort()
   }, [hideDefault, hasWorkspaces, resolveDefault])
   useEffect(() => {
-    if (mount && hideDefault && defaultId)
-      return markDefaultWorkspace(mount, defaultId)
-  }, [mount, hideDefault, defaultId])
+    if (mount && hideDefault)
+      return markDefaultWorkspaces(mount, defaultIds)
+  }, [mount, hideDefault, defaultIds])
   useEffect(() => {
     if (mount)
       return observeNativeSelection(mount, () => setOpenedHere(undefined))
@@ -139,7 +141,19 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
   const ready = list.phase === 'ready' && workspace.phase === 'ready'
   return createPortal(
     <section aria-label={groupLabel} data-hide-others={hideOthers || undefined}>
-      <div className="dsh-recent-header">
+      <div
+        className="dsh-recent-header"
+        onContextMenu={(event) => {
+          if (!event.currentTarget.contains(event.target as Node))
+            return
+          event.preventDefault()
+          event.stopPropagation()
+          menus.close()
+          const trigger = (event.target as Element).closest('button') ?? event.currentTarget.querySelector('button')
+          trigger?.focus({ preventScroll: true })
+          setMenu(event.clientX || event.clientY ? { x: event.clientX, y: event.clientY } : true)
+        }}
+      >
         <button type="button" className="dsh-recent-toggle" aria-expanded={expanded} aria-controls={contentId} onClick={toggleGroup}>
           <span className="dsh-recent-leading" aria-hidden="true">
             <RecentIcon />
@@ -152,9 +166,10 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
             portal
             autoFocus
             align="end"
-            open={menuOpen}
+            open={!!menu}
+            anchorPoint={typeof menu === 'object' ? menu : undefined}
             anchor={(
-              <button type="button" aria-label={more} title={more} aria-haspopup="menu" aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+              <button type="button" aria-label={more} title={more} aria-haspopup="menu" aria-expanded={!!menu} onClick={() => setMenu(!menu)}>
                 <IconEllipsisOutlineRegular aria-hidden="true" />
               </button>
             )}
@@ -169,9 +184,9 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
                 toggleOthers()
               else if (id === HIDE_DEFAULT)
                 toggleDefault()
-              setMenuOpen(false)
+              setMenu(false)
             }}
-            onClose={() => setMenuOpen(false)}
+            onClose={() => setMenu(false)}
           />
           <button type="button" aria-label={t('actions.newSession.aria', { name: groupLabel })} title={newSession} onClick={() => start()}>
             <IconNewChatOutlineRegular aria-hidden="true" />
@@ -220,7 +235,7 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
                         const bucket = relativeTime(row.updatedAt, Date.now())
                         const time = bucket.unit === 'now' ? t('time.now') : t(`time.${bucket.unit}`, { n: bucket.n })
                         const hoverTime = bucket.unit === 'now' ? t('time.now') : t('time.ago', { t: time })
-                        const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => item.workspaceId === defaultId && item.sessionIds.includes(row.id))))
+                        const selected = row.id === currentId && (openedHere === currentId || hideOthers || (hideDefault && workspace.items.some(item => defaultIds.has(item.workspaceId) && item.sessionIds.includes(row.id))))
                         return <RecentRow key={row.id} {...rowProps} row={row} title={row.displayTitle || t('session.untitled')} workspaceName={workspaceNames.get(row.id)} pinned={pinned.includes(row.id)} selected={selected} open={navigate} state={state} status={label} time={time} hoverTime={hoverTime} />
                       })}
             {ready && rows.length > PAGE_SIZE && (

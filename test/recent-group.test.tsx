@@ -26,10 +26,10 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
   IconEllipsisOutlineRegular: () => null,
   IconPinOutlineRegular: () => null,
   Tooltip: ({ children }: { children: React.ReactNode }) => children,
-  Menu: ({ anchor, selectedIds, onSelect }: { anchor: React.ReactNode, selectedIds: string[], onSelect: (id: string) => void }) => (
+  Menu: ({ anchor, items, selectedIds, onSelect }: { anchor: React.ReactNode, items: { id: string, label: string }[], selectedIds: string[], onSelect: (id: string) => void }) => (
     <div>
       {anchor}
-      <button type="button" aria-pressed={selectedIds.includes(HIDE_DEFAULT)} onClick={() => onSelect(HIDE_DEFAULT)}>Default</button>
+      <button type="button" aria-pressed={selectedIds.includes(HIDE_DEFAULT)} onClick={() => onSelect(HIDE_DEFAULT)}>{items.find(item => item.id === HIDE_DEFAULT)?.label}</button>
     </div>
   ),
   StateDot: () => null,
@@ -76,6 +76,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     }),
     renderFactorySlot: () => null,
     menus: {
+      close: vi.fn(),
       opener: {
         getSnapshot: () => activeOpener,
         subscribe: (listener: () => void) => {
@@ -110,6 +111,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
   tree.setAttribute('aria-label', 'Sessions')
   tree.innerHTML = `<div><span><div role="treeitem" aria-expanded="true" data-row-key="workspace:auto">Renamed</div></span>
     <span><div role="treeitem" aria-selected="true">Recent task</div></span></div>
+    <div><span><div role="treeitem" aria-expanded="false" data-row-key="workspace:agent">代理工作区</div></span></div>
     <div><span><div role="treeitem" aria-expanded="false" data-row-key="workspace:other">Default workspace</div></span></div>`
   const host = document.createElement('div')
   const body = document.createElement('div')
@@ -128,7 +130,8 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     expect(document.querySelector('.dsh-recent section')?.getAttribute('aria-label')).toBe('最近活动')
     localeSnapshot.active = 'en'
     expect(resolveDefault).not.toHaveBeenCalled()
-    const loaded = { ...props, useWorkspaces: selector => selector({ ...workspace, items: [automatic] }) } as RecentGroupProps
+    const agent = { ...automatic, workspaceId: WorkspaceId('agent'), title: '代理工作区', path: 'C:\\custom\\.supermesh\\workspace' }
+    const loaded = { ...props, useWorkspaces: selector => selector({ ...workspace, items: [automatic, { ...agent, sessionIds: [] }] }) } as RecentGroupProps
     await act(async () => root.render(<RecentGroup {...loaded} />))
     expect(resolveDefault).toHaveBeenCalledOnce()
     expect(row.getAttribute('title')).toBeNull()
@@ -154,13 +157,29 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     })
     expect(hoverCard.getAttribute('data-disabled')).toBe('false')
     expect(getComputedStyle(tree.firstElementChild!).display).toBe('none')
+    expect(getComputedStyle(tree.children[1]!).display).toBe('none')
     expect(getComputedStyle(tree.lastElementChild!).display).not.toBe('none')
+    const toggle = document.querySelector<HTMLButtonElement>('.dsh-recent-toggle')!
+    const context = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 40, clientY: 20 })
+    await act(async () => {
+      toggle.dispatchEvent(context)
+    })
+    expect(context.defaultPrevented).toBe(true)
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    expect(document.querySelector('.dsh-recent-header [aria-haspopup]')?.getAttribute('aria-expanded')).toBe('true')
     const defaultOption = document.querySelector<HTMLButtonElement>('[aria-pressed]')!
+    expect(defaultOption.textContent).toBe('Hide default workspace')
+    localeSnapshot.active = 'zh-CN'
+    await act(async () => root.render(<RecentGroup {...loaded} />))
+    expect(defaultOption.textContent).toBe('隐藏默认工作区')
+    localeSnapshot.active = 'en'
+    await act(async () => root.render(<RecentGroup {...loaded} />))
     expect(defaultOption.getAttribute('aria-pressed')).toBe('true')
     await act(async () => defaultOption.click())
     expect(defaultOption.getAttribute('aria-pressed')).toBe('false')
     expect(localStorage.getItem(HIDE_DEFAULT)).toBe('false')
     expect(getComputedStyle(tree.firstElementChild!).display).not.toBe('none')
+    expect(getComputedStyle(tree.children[1]!).display).not.toBe('none')
     await act(async () => document.querySelector<HTMLButtonElement>('.dsh-recent-actions > button:last-child')!.click())
     expect(start).toHaveBeenCalledOnce()
     expect(row.textContent).toContain('Recent task')
@@ -174,7 +193,6 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     })
     await act(async () => row.click())
     expect(document.querySelector('[role="alert"]')?.textContent).toContain('Could not open session')
-    const toggle = document.querySelector<HTMLButtonElement>('.dsh-recent-toggle')!
     const ids = Array.from({ length: PAGE_SIZE + 1 }, (_, i) => SessionId(`session-${i}`))
     const many = { ...list, ids, byId: Object.fromEntries(ids.map(sessionId => [sessionId, { ...list.byId[id], id: sessionId }])) }
     await act(async () => root.render(<RecentGroup {...props} useSessions={selector => selector(many)} />))

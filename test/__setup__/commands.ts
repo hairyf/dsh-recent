@@ -86,6 +86,7 @@ export interface RecentInspection {
   position: boolean
   matchingTitle: boolean
   menuItems: string[]
+  contextItems: string[]
   searchRestored: boolean
   started: boolean
   sessionIds: string[]
@@ -174,10 +175,20 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   await second.hover()
   await second.locator('[aria-haspopup="menu"]').click()
   await page.getByRole('menuitem', { name: 'Unpin session' }).click()
+  await second.locator('[aria-pressed="false"]').waitFor({ state: 'attached' })
+  await second.locator('.dsh-recent-open').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Pin session', exact: true }).click()
+  await recent.locator('.dsh-recent-row').first().locator('.dsh-recent-pin').waitFor({ state: 'attached' })
+  await nativeRow(sessionIds[1]!).locator('button[aria-label="Pin session"]').waitFor({ state: 'attached' })
+  await second.locator('.dsh-recent-open').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Unpin session', exact: true }).click()
+  await second.locator('[aria-pressed="false"]').waitFor({ state: 'attached' })
   await first.hover()
   await second.hover()
   await second.locator('[aria-haspopup="menu"]').click()
   await page.getByRole('menuitem', { name: 'Pin session', exact: true }).click()
+  await recent.locator('.dsh-recent-row').first().locator('.dsh-recent-pin').waitFor({ state: 'attached' })
+  await nativeRow(sessionIds[1]!).locator('button[aria-label="Pin session"]').waitFor({ state: 'attached' })
   await second.hover()
   await second.getByRole('button', { name: 'Unpin session' }).click()
   const more = recent.locator('.dsh-recent-header [aria-haspopup="menu"]')
@@ -189,9 +200,11 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   const hideDefault = page.getByRole('menuitem', { name: 'Hide default workspace' })
   await hideDefault.click()
   await tree.waitFor()
-  await header.hover()
-  await more.click()
+  await header.click({ button: 'right' })
+  await hideDefault.waitFor()
+  const contextItems = await page.getByRole('menuitem').allTextContents()
   await hideDefault.click()
+  await second.waitFor()
   await tree.waitFor()
   await header.hover()
   await more.click()
@@ -220,7 +233,7 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   await second.waitFor({ state: 'detached' })
   await nativeRow(sessionIds[1]!).waitFor({ state: 'detached' })
   const styleTags = await page.locator('style[data-plugin="dsh-recent"]').count()
-  return { position, matchingTitle, menuItems, searchRestored, started, sessionIds, titles, collapsed, expanded, independentSelection, independentHover, gap, savedExpansion, localPin, styleTags }
+  return { position, matchingTitle, menuItems, contextItems, searchRestored, started, sessionIds, titles, collapsed, expanded, independentSelection, independentHover, gap, savedExpansion, localPin, styleTags }
 }
 
 export const closeDsh: BrowserCommand<[], void> = async (context) => {

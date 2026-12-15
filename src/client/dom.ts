@@ -17,30 +17,38 @@ export function observeNativeSelection(mount: HTMLElement, onSelect: () => void)
   }
 }
 
-/** Only mark the matching group, never a same-named folder, search result or nested project. */
-export function markDefaultWorkspace(mount: HTMLElement, id: string): (() => void) | undefined {
+/** Match by registry identity, never by the visible label of a folder. */
+export function markDefaultWorkspaces(mount: HTMLElement, ids: ReadonlySet<string>): (() => void) | undefined {
   const tree = mount.nextElementSibling?.querySelector<HTMLElement>('[role="tree"]')
-  if (!tree)
+  if (!tree || !ids.size)
     return
-  let marked: HTMLElement | undefined
+  const keys = new Set([...ids].map(id => WORKSPACE_ROW_PREFIX + id))
+  let marked = new Set<HTMLElement>()
   const sync = (): void => {
-    const row = [...tree.querySelectorAll<HTMLElement>('[role="treeitem"][aria-expanded]')]
-      .find(item => item.dataset.rowKey === WORKSPACE_ROW_PREFIX + id)
-    let group = row
-    while (group?.parentElement && group.parentElement !== tree && group.parentElement.getAttribute('role') !== 'group')
-      group = group.parentElement
-    if (group === marked)
-      return
-    marked?.removeAttribute('data-dsh-recent-default')
-    marked = group
-    marked?.setAttribute('data-dsh-recent-default', '')
+    const next = new Set<HTMLElement>()
+    for (const row of tree.querySelectorAll<HTMLElement>('[role="treeitem"][aria-expanded]')) {
+      if (!keys.has(row.dataset.rowKey ?? ''))
+        continue
+      let group = row
+      while (group.parentElement && group.parentElement !== tree && group.parentElement.getAttribute('role') !== 'group')
+        group = group.parentElement
+      next.add(group)
+      if (!marked.has(group))
+        group.setAttribute('data-dsh-recent-default', '')
+    }
+    for (const group of marked) {
+      if (!next.has(group))
+        group.removeAttribute('data-dsh-recent-default')
+    }
+    marked = next
   }
   const observer = new MutationObserver(sync)
   observer.observe(tree, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-row-key'] })
   sync()
   return () => {
     observer.disconnect()
-    marked?.removeAttribute('data-dsh-recent-default')
+    for (const group of marked)
+      group.removeAttribute('data-dsh-recent-default')
   }
 }
 

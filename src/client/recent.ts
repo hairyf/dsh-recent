@@ -3,7 +3,19 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentState } from './types'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../constants'
-import { DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from './constants'
+import { AGENT_WORKSPACE_SUFFIX, DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from './constants'
+
+export function defaultWorkspaceIds(items: readonly WorkspaceView[], defaultId?: string): ReadonlySet<string> {
+  const ids = new Set<string>()
+  if (defaultId)
+    ids.add(defaultId)
+  for (const item of items) {
+    const path = item.path.replaceAll('\\', '/').replace(/\/+$/, '')
+    if (path.endsWith(AGENT_WORKSPACE_SUFFIX))
+      ids.add(item.workspaceId)
+  }
+  return ids
+}
 
 export function recentSessions({ list, workspace, statuses }: RecentState, pins: readonly SessionId[] = []): SessionSummary[] {
   const archived = new Set(workspace.archivedSessionIds)

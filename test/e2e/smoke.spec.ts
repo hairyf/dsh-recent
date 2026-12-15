@@ -36,6 +36,7 @@ describe('recent on official DSH 0.3.0-alpha.1', () => {
     expect(state.position).toBe(true)
     expect(state.matchingTitle).toBe(true)
     expect(state.menuItems).toEqual(['Hide other workspaces', 'Hide default workspace'])
+    expect(state.contextItems).toEqual(state.menuItems)
     expect(state.searchRestored).toBe(true)
     expect(state.started).toBe(true)
     // Newest first; only the fifteen most recent ordinary Sessions are listed, so the

@@ -8,7 +8,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentGroupProps } from './types'
 import { PLUGIN_ID, ROOT_ENTRY, ROOT_SLOT, ROW_SLOT, SLOT_ORDER } from './constants'
 import { RecentGroup } from './recent-group'
-import { createRecentPins, registerRecentMenu } from './session-actions'
+import { createRecentPins, registerRecentMenu, registerRecentPin } from './session-actions'
 import { mountRecentStyles } from './styles'
 
 export const inject = ['slots', 'locale', 'workspaces', 'uiWorkspace', 'uiSession.sessionStatus', 'contextMenus']
@@ -16,7 +16,8 @@ export const inject = ['slots', 'locale', 'workspaces', 'uiWorkspace', 'uiSessio
 export function apply(ctx: Context): void {
   const pins = createRecentPins()
   const resolveDefault: RecentGroupProps['resolveDefault'] = signal => ctx.workspaces.initializeDefault(signal)
-  ctx.effect(() => registerRecentMenu(ctx.contextMenus, ctx.locale, pins))
+  ctx.effect(() => registerRecentPin(ctx.contextMenus, ctx.locale, pins))
+  ctx.effect(() => registerRecentMenu(ctx.contextMenus, ctx.locale))
   ctx.effect(mountRecentStyles)
   // Depend on the workspace browser's lifetime without adding anything to native rows.
   ctx.slots.inject(ROW_SLOT, () => ctx.slots.inject(ROOT_SLOT, () => ctx.slots.register({

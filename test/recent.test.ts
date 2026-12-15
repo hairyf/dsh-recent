@@ -8,7 +8,7 @@ import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { expect, it } from 'vitest'
 import { DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from '../src/client/constants'
-import { recentSessions, selectedSession, sessionWorkspaceNames } from '../src/client/recent'
+import { defaultWorkspaceIds, recentSessions, selectedSession, sessionWorkspaceNames } from '../src/client/recent'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../src/constants'
 import { apply } from '../src/index'
 
@@ -137,6 +137,19 @@ it('keeps active rows ahead of idle pins without swapping on intermediate activi
   statuses.set(second, { ...status, running: false, completionUnread: true })
   expect(rows().slice(0, 4)).toEqual([first, waiting, ids[9], second])
   expect(rows()).toHaveLength(RECENT_LIMIT)
+})
+
+it('matches the Supermesh workspace without relying on the title or a registered DSH default', () => {
+  const items = ['C:\\custom\\.supermesh\\workspace', '/other/.supermesh/workspace/', '/tmp/代理工作区', '/tmp/.supermesh/workspace/project', '/tmp/other.supermesh/workspace'].map((path, i) => ({
+    workspaceId: WorkspaceId(`ws-${i}`),
+    title: i ? '代理工作区' : 'Renamed',
+    path,
+    sessionIds: [],
+    createdAt: '',
+    updatedAt: '',
+  }))
+  expect([...defaultWorkspaceIds(items)]).toEqual(['ws-0', 'ws-1'])
+  expect([...defaultWorkspaceIds(items, 'auto')]).toEqual(['auto', 'ws-0', 'ws-1'])
 })
 
 it('resolves workspace display names for hover cards with disambiguation and fallbacks', () => {
