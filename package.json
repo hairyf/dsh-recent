@@ -1,7 +1,7 @@
 {
   "name": "dsh-recent",
   "type": "module",
-  "version": "0.1.7",
+  "version": "0.1.8",
   "packageManager": "pnpm@11.15.1",
   "description": "Recent sessions at the top of the DSH workspace list with independent pins and native session actions.",
   "author": "Hairy <wwu710632@gmail.com>",
