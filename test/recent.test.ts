@@ -8,7 +8,7 @@ import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { expect, it } from 'vitest'
 import { DEFAULT_WORKSPACE_DIRECTORY, RECENT_LIMIT } from '../src/client/constants'
-import { defaultWorkspaceIds, recentSessions, selectedSession, sessionWorkspaceNames } from '../src/client/recent'
+import { defaultWorkspaceIds, recentSessions, selectedSession, sessionIsActive, sessionRowState, sessionWorkspaceNames, visiblePendingKind } from '../src/client/recent'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../src/constants'
 import { apply } from '../src/index'
 
@@ -109,7 +109,36 @@ it('advances the running sort key only at turn boundaries', async () => {
   expect(projection.apply(start, { type: 'turn/start', seq: SessionSeq(3), time: 200, data: { turn: 2 } })).toBe(200)
 })
 
-it('keeps active rows ahead of idle pins without swapping on intermediate activity', () => {
+it('orders unpinned rows by active turn start and idle recency', () => {
+  const ids = Array.from({ length: RECENT_LIMIT + 4 }, (_, i) => SessionId(`row-${i}`))
+  const [first, second, waiting] = ids
+  const list: SessionListState = {
+    ids,
+    phase: 'ready',
+    projectionsBySession: {},
+    byId: Object.fromEntries(ids.map((id, updatedAt) => [id, { id, updatedAt, displayTitle: id, blank: false, running: id === second, retainedBy: {} }])),
+  }
+  const workspace: WorkspaceSnapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [], phase: 'ready', state: 'idle', error: null }
+  const status: SessionStatus = { running: true, completionUnread: false, completionFailed: false, pendingInteraction: undefined }
+  const statuses = new Map<SessionId, SessionStatus>([[first, status], [waiting, { ...status, running: false, pendingInteraction: { key: 'request', kind: 'approval', sessionId: waiting } }]])
+  const rows = (): SessionId[] => recentSessions({ list, workspace, statuses }, []).map(row => row.id)
+  expect(rows().slice(0, 5)).toEqual([waiting, second, first, ids.at(-1), ids.at(-2)])
+  list.byId[first] = { ...list.byId[first]!, updatedAt: 50, projectionValues: { [TURN_STARTED_AT]: 3 } }
+  list.projectionsBySession = {
+    [first]: { values: { [LAST_ACTIVITY_AT]: 60 }, state: 'ready', error: null },
+    [second]: { values: { [TURN_STARTED_AT]: 4 }, state: 'ready', error: null },
+  }
+  expect(rows().slice(0, 3)).toEqual([second, first, waiting])
+  list.projectionsBySession = { ...list.projectionsBySession, [first]: { values: { [TURN_STARTED_AT]: 70 }, state: 'ready', error: null } }
+  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
+  list.projectionsBySession = { ...list.projectionsBySession, [second]: { values: { [TURN_STARTED_AT]: 4, [LAST_ACTIVITY_AT]: 80 }, state: 'ready', error: null } }
+  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
+  statuses.set(second, { ...status, running: false, completionUnread: true })
+  expect(rows().slice(0, 4)).toEqual([first, waiting, second, ids.at(-1)])
+  expect(rows()).toHaveLength(RECENT_LIMIT)
+})
+
+it('keeps pinned rows fixed at the top in pin order across run-state changes', () => {
   const ids = Array.from({ length: RECENT_LIMIT + 4 }, (_, i) => SessionId(`row-${i}`))
   const [first, second, waiting, pin] = ids
   const list: SessionListState = {
@@ -122,21 +151,69 @@ it('keeps active rows ahead of idle pins without swapping on intermediate activi
   const status: SessionStatus = { running: true, completionUnread: false, completionFailed: false, pendingInteraction: undefined }
   const statuses = new Map<SessionId, SessionStatus>([[first, status], [waiting, { ...status, running: false, pendingInteraction: { key: 'request', kind: 'approval', sessionId: waiting } }]])
   const pins = [first, ids[9], pin]
-  const rows = (): SessionId[] => recentSessions({ list, workspace, statuses }, pins).map(row => row.id)
-  expect(rows().slice(0, 5)).toEqual([waiting, second, first, ids[9], ids.at(-1)])
+  const rows = (order: readonly SessionId[] = pins): SessionId[] => recentSessions({ list, workspace, statuses }, order).map(row => row.id)
+  // Idle pins follow an active pinned row; unpinned active rows keep their own activity order below all pins.
+  expect(rows().slice(0, 5)).toEqual([first, ids[9], waiting, second, ids.at(-1)])
   list.byId[first] = { ...list.byId[first]!, updatedAt: 50, projectionValues: { [TURN_STARTED_AT]: 3 } }
   list.projectionsBySession = {
     [first]: { values: { [LAST_ACTIVITY_AT]: 60 }, state: 'ready', error: null },
     [second]: { values: { [TURN_STARTED_AT]: 4 }, state: 'ready', error: null },
   }
-  expect(rows().slice(0, 3)).toEqual([second, first, waiting])
+  // Intermediate activity inside a turn never swaps pinned rows or active rows.
+  expect(rows().slice(0, 4)).toEqual([first, ids[9], second, waiting])
   list.projectionsBySession = { ...list.projectionsBySession, [first]: { values: { [TURN_STARTED_AT]: 70 }, state: 'ready', error: null } }
-  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
+  expect(rows().slice(0, 4)).toEqual([first, ids[9], second, waiting])
   list.projectionsBySession = { ...list.projectionsBySession, [second]: { values: { [TURN_STARTED_AT]: 4, [LAST_ACTIVITY_AT]: 80 }, state: 'ready', error: null } }
-  expect(rows().slice(0, 3)).toEqual([first, second, waiting])
+  expect(rows().slice(0, 4)).toEqual([first, ids[9], second, waiting])
+  // Pinning a running row puts it ahead of every other pin, including an older running pin.
+  expect(rows([second, first, ids[9]])[0]).toBe(second)
+  expect(rows([second, first, ids[9]]).slice(0, 3)).toEqual([second, first, ids[9]])
+  // The pinned running row stays first when its turn completes and it becomes idle.
   statuses.set(second, { ...status, running: false, completionUnread: true })
-  expect(rows().slice(0, 4)).toEqual([first, waiting, ids[9], second])
+  expect(rows([second, first, ids[9]]).slice(0, 3)).toEqual([second, first, ids[9]])
+  // The pinned row also stays above a newly started unpinned run.
+  const fresh = SessionId('fresh-running')
+  list.ids = [...ids, fresh]
+  list.byId[fresh] = { id: fresh, updatedAt: 500, displayTitle: fresh, blank: false, running: true, retainedBy: {} }
+  expect(rows([second, first, ids[9]]).slice(0, 4)).toEqual([second, first, ids[9], fresh])
+  // A newly running unpinned row stays below every pinned row.
+  expect(rows().slice(0, 5)).toEqual([first, ids[9], fresh, waiting, second])
   expect(rows()).toHaveLength(RECENT_LIMIT)
+})
+
+it('derives row activity from real running state and visible pending kinds', () => {
+  const row = (extra: Partial<SessionSummary> = {}): SessionSummary => ({
+    id: SessionId('state'),
+    displayTitle: 'State',
+    updatedAt: 1,
+    running: false,
+    blank: false,
+    retainedBy: {},
+    ...extra,
+  })
+  const status = (extra: Partial<SessionStatus> = {}): SessionStatus => ({
+    running: false,
+    pendingInteraction: undefined,
+    completionUnread: false,
+    completionFailed: false,
+    ...extra,
+  })
+  expect(sessionRowState(row(), status())).toBe('idle')
+  expect(sessionRowState(row({ running: true }), undefined)).toBe('ongoing')
+  expect(sessionRowState(row({ running: true }), status({ running: false }))).toBe('idle')
+  expect(sessionIsActive(row({ running: true }), undefined)).toBe(true)
+  expect(sessionIsActive(row(), status({ running: true }))).toBe(true)
+  expect(sessionIsActive(row(), status({ running: false }))).toBe(false)
+  expect(sessionIsActive(row({ running: true }), status({ running: false }))).toBe(false)
+  expect(sessionIsActive(row(), status({ running: false, pendingInteraction: { key: 'q', kind: 'question', sessionId: SessionId('state') } }))).toBe(true)
+  expect(sessionRowState(row(), status({ running: true, pendingInteraction: { key: 'q', kind: 'question', sessionId: SessionId('state') } }))).toBe('warning')
+  expect(sessionRowState(row(), status({ completionUnread: true }))).toBe('done')
+  expect(sessionRowState(row(), status({ completionUnread: true, completionFailed: true }))).toBe('error')
+  expect(sessionRowState(row(), status({ pendingInteraction: { key: 'internal', kind: 'internal-hidden', sessionId: SessionId('state') } }))).toBe('idle')
+  expect(sessionIsActive(row(), status({ pendingInteraction: { key: 'internal', kind: 'internal-hidden', sessionId: SessionId('state') } }))).toBe(false)
+  expect(visiblePendingKind('approval')).toBe('approval')
+  expect(visiblePendingKind('plan-review')).toBe('plan-review')
+  expect(visiblePendingKind('internal-hidden')).toBeUndefined()
 })
 
 it('matches the Supermesh workspace without relying on the title or a registered DSH default', () => {

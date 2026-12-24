@@ -1,5 +1,7 @@
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives/client'
+import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { RecentState } from './types'
 import { LAST_ACTIVITY_AT, TURN_STARTED_AT } from '../constants'
@@ -17,17 +19,46 @@ export function defaultWorkspaceIds(items: readonly WorkspaceView[], defaultId?:
   return ids
 }
 
+/** Pending requests a Session row renders as a warning; other kinds stay internal to their owning domain. */
+export function visiblePendingKind(kind: string | undefined): 'approval' | 'plan-review' | 'question' | undefined {
+  switch (kind) {
+    case 'approval':
+    case 'plan-review':
+    case 'question':
+      return kind
+    default:
+      return undefined
+  }
+}
+
+/** Whether a row is actually running or waiting on a visible user interaction. */
+export function sessionIsActive(row: SessionSummary, status: SessionStatus | undefined): boolean {
+  return visiblePendingKind(status?.pendingInteraction?.kind) !== undefined || (status?.running ?? row.running)
+}
+
+/** Row state shown by Recent, matching the official Session row precedence. */
+export function sessionRowState(row: SessionSummary, status: SessionStatus | undefined): StateDotState {
+  const pendingKind = visiblePendingKind(status?.pendingInteraction?.kind)
+  if (pendingKind)
+    return 'warning'
+  if (status?.running ?? row.running)
+    return 'ongoing'
+  if (status?.completionUnread)
+    return status.completionFailed ? 'error' : 'done'
+  return 'idle'
+}
+
 export function recentSessions({ list, workspace, statuses }: RecentState, pins: readonly SessionId[] = []): SessionSummary[] {
   const archived = new Set(workspace.archivedSessionIds)
   const rank = new Map(pins.map((id, i) => [id, i]))
   const active = new Set<SessionId>()
-  const pinRank = (id: SessionId): number => active.has(id) ? -1 : rank.get(id) ?? pins.length
-  return list.ids
+  const pinRank = (id: SessionId): number => rank.get(id) ?? pins.length
+  const rows = list.ids
     .map(id => list.byId[id])
     .filter(row => row && !row.blank && !row.parentId && row.origin !== 'subagent' && row.origin !== 'side' && !archived.has(row.id))
     .map((row) => {
       const status = statuses?.get(row.id)
-      const running = status?.pendingInteraction || (status?.running ?? row.running)
+      const running = sessionIsActive(row, status)
       if (running)
         active.add(row.id)
       const live = list.projectionsBySession?.[row.id]?.values
@@ -39,7 +70,8 @@ export function recentSessions({ list, workspace, statuses }: RecentState, pins:
     })
     .sort((a, b) => Number(active.has(b.id)) - Number(active.has(a.id)) || b.updatedAt - a.updatedAt || a.id.localeCompare(b.id))
     .slice(0, RECENT_LIMIT)
-    .sort((a, b) => pinRank(a.id) - pinRank(b.id))
+  // Pinned rows are fixed above every unpinned row in pin order, regardless of run state.
+  return rows.sort((a, b) => pinRank(a.id) - pinRank(b.id))
 }
 
 export function selectedSession(list: RecentState['list'], panelActive: boolean): SessionId | undefined {

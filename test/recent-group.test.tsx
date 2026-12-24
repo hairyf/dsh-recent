@@ -32,7 +32,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives/client', () => ({
       <button type="button" aria-pressed={selectedIds.includes(HIDE_DEFAULT)} onClick={() => onSelect(HIDE_DEFAULT)}>{items.find(item => item.id === HIDE_DEFAULT)?.label}</button>
     </div>
   ),
-  StateDot: () => null,
+  StateDot: ({ state }: { state: string }) => <span data-state={state} />,
   relativeTime: () => ({ unit: 'now', n: 0 }),
 }))
 
