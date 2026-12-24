@@ -8,7 +8,7 @@ import { createPortal } from 'react-dom'
 import { GROUP_EXPANDED, HIDE_DEFAULT, HIDE_OTHERS, LIST_EXPANDED, PAGE_SIZE, RECENT_LABEL } from './constants'
 import { markDefaultWorkspaces, observeNativeSelection, observeRecentMount } from './dom'
 import { RecentIcon } from './icons'
-import { defaultWorkspaceIds, recentSessions, selectedSession, sessionWorkspaceNames } from './recent'
+import { defaultWorkspaceIds, recentSessions, selectedSession, sessionRowState, sessionWorkspaceNames, visiblePendingKind } from './recent'
 import { RecentRow } from './recent-row'
 
 function useVisibilityOption(key: string, initial: boolean): readonly [boolean, () => void] {
@@ -209,14 +209,8 @@ export function RecentGroup({ useSessions, useWorkspaces, useSessionStatus, useP
                     ? <p className="dsh-recent-message">{zh ? '暂无最近会话' : 'No recent sessions'}</p>
                     : visible.map((row) => {
                         const status = statuses.get(row.id)
-                        const pendingKind = status?.pendingInteraction?.kind
-                        const state: RecentRowProps['state'] = pendingKind
-                          ? 'warning'
-                          : (status?.running ?? row.running)
-                              ? 'ongoing'
-                              : status?.completionUnread
-                                ? (status.completionFailed ? 'error' : 'done')
-                                : 'idle'
+                        const pendingKind = visiblePendingKind(status?.pendingInteraction?.kind)
+                        const state: RecentRowProps['state'] = sessionRowState(row, status)
                         const label = pendingKind === 'approval'
                           ? t('status.waitingApproval')
                           : pendingKind === 'plan-review'
