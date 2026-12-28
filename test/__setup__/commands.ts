@@ -98,6 +98,7 @@ export interface RecentInspection {
   gap: number
   savedExpansion: boolean
   localPin: boolean
+  persistedPin: boolean
   styleTags: number
 }
 
@@ -172,6 +173,15 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   await recent.locator('.dsh-recent-row').first().locator('.dsh-recent-pin').waitFor({ state: 'attached' })
   const localPin = await recent.locator('.dsh-recent-row').first().getAttribute('data-dsh-recent-session') === sessionIds[1]
     && await nativeRow(sessionIds[1]!).locator('button[aria-label="Pin session"]').count() === 1
+  const storedPins = await page.evaluate(() => localStorage.getItem('dsh-recent.pinned'))
+  await page.reload()
+  await recent.waitFor()
+  await dismissModelOnboarding(page)
+  await recentRow(sessionIds[1]!).waitFor()
+  const persistedPin = storedPins?.includes(sessionIds[1]!) === true
+    && await recent.locator('.dsh-recent-row').first().getAttribute('data-dsh-recent-session') === sessionIds[1]
+    && await recentRow(sessionIds[1]!).locator('.dsh-recent-pin').count() === 1
+    && await recentRow(sessionIds[1]!).locator('.dsh-recent-actions button[aria-pressed="true"]').count() === 1
   await second.hover()
   await second.locator('[aria-haspopup="menu"]').click()
   await page.getByRole('menuitem', { name: 'Unpin session' }).click()
@@ -228,12 +238,19 @@ export const inspectRecent: BrowserCommand<[], RecentInspection> = async (contex
   await blank.waitFor()
   const started = await blank.isVisible()
   await dismissModelOnboarding(page)
-  await second.hover()
-  await second.getByRole('button', { name: 'Archive session' }).click()
+  // The Recent context menu forwards native actions (archive) through a fresh native resolution.
+  await second.locator('.dsh-recent-open').click({ button: 'right' })
+  await page.getByRole('menuitem', { name: 'Archive session', exact: true }).click()
   await second.waitFor({ state: 'detached' })
   await nativeRow(sessionIds[1]!).waitFor({ state: 'detached' })
+  // The inline archive button keeps delegating to the native action as well.
+  const third = recentRow(sessionIds[2]!)
+  await third.hover()
+  await third.getByRole('button', { name: 'Archive session' }).click()
+  await third.waitFor({ state: 'detached' })
+  await nativeRow(sessionIds[2]!).waitFor({ state: 'detached' })
   const styleTags = await page.locator('style[data-plugin="dsh-recent"]').count()
-  return { position, matchingTitle, menuItems, contextItems, searchRestored, started, sessionIds, titles, collapsed, expanded, independentSelection, independentHover, gap, savedExpansion, localPin, styleTags }
+  return { position, matchingTitle, menuItems, contextItems, searchRestored, started, sessionIds, titles, collapsed, expanded, independentSelection, independentHover, gap, savedExpansion, localPin, persistedPin, styleTags }
 }
 
 export const closeDsh: BrowserCommand<[], void> = async (context) => {

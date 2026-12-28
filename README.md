@@ -15,10 +15,10 @@
 
 ## 📦 安装
 
-兼容 DSH `^0.3.0-alpha.1`（开发测试使用 `0.3.0-alpha.1`）。下载 [v0.1.8 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.1.8/dsh-recent-0.1.8.tgz) 后安装：
+兼容 DSH `^0.4.0-rc.1` 与 Cordis `^4.3.0`（开发测试使用 DSH `0.4.0-rc.1`）。v0.2.0 为破坏性升级，不再支持 DSH 0.3.x 与 Cordis 4.2。下载 [v0.2.0 安装包](https://github.com/hairyf/dsh-recent/releases/download/v0.2.0/dsh-recent-0.2.0.tgz) 后安装：
 
 ```sh
-dsh plugin --profile web add ./dsh-recent-0.1.8.tgz
+dsh plugin --profile web add ./dsh-recent-0.2.0.tgz
 ```
 
 或从源码打包安装：
@@ -27,7 +27,7 @@ dsh plugin --profile web add ./dsh-recent-0.1.8.tgz
 pnpm install --frozen-lockfile
 pnpm run build
 pnpm pack
-dsh plugin --profile web add ./dsh-recent-0.1.8.tgz
+dsh plugin --profile web add ./dsh-recent-0.2.0.tgz
 ```
 
 - 安装后可在 **插件** 页管理（ID：`dsh-recent`），通过 `cordis.patch.yml` 挂载。
@@ -59,7 +59,7 @@ pnpm run test -- --run
 pnpm run build
 ```
 
-端到端测试基于 Vitest Browser + Playwright，在隔离的临时 DSH `0.3.0-alpha.1` 实例中运行并在结束后自动清理：
+端到端测试基于 Vitest Browser + Playwright，在隔离的临时 DSH `0.4.0-rc.1` 实例中运行并在结束后自动清理：
 
 ```sh
 pnpm exec playwright install chromium
