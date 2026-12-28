@@ -11,7 +11,7 @@ import { RecentGroup } from './recent-group'
 import { createRecentPins, registerRecentMenu, registerRecentPin } from './session-actions'
 import { mountRecentStyles } from './styles'
 
-export const inject = ['slots', 'locale', 'workspaces', 'uiWorkspace', 'uiSession.sessionStatus', 'contextMenus']
+export const inject = ['slots', 'locale', 'workspaces', 'uiWorkspace', 'uiSession:sessionStatus', 'contextMenus']
 
 export function apply(ctx: Context): void {
   const pins = createRecentPins()

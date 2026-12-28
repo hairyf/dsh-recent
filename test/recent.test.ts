@@ -3,6 +3,7 @@ import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-sess
 import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { ProjectionDefinition } from '@deepseek-ai/dsh-session-projection'
+import type { EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId, SessionSeq } from '@deepseek-ai/dsh-session/types'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
@@ -219,6 +220,7 @@ it('derives row activity from real running state and visible pending kinds', () 
 it('matches the Supermesh workspace without relying on the title or a registered DSH default', () => {
   const items = ['C:\\custom\\.supermesh\\workspace', '/other/.supermesh/workspace/', '/tmp/代理工作区', '/tmp/.supermesh/workspace/project', '/tmp/other.supermesh/workspace'].map((path, i) => ({
     workspaceId: WorkspaceId(`ws-${i}`),
+    defaultEnvironmentId: `env-${i}` as EnvironmentId,
     title: i ? '代理工作区' : 'Renamed',
     path,
     sessionIds: [],
@@ -237,10 +239,10 @@ it('resolves workspace display names for hover cards with disambiguation and fal
   const cwdOnlyId = SessionId('cwd-only')
   const ungroupedId = SessionId('ungrouped')
   const workspaces: WorkspaceView[] = [
-    { workspaceId: WorkspaceId('ws-renamed'), title: 'DSH Supermesh', path: 'E:\\projects\\dsh-supermesh', sessionIds: [renamedId], createdAt: '', updatedAt: '' },
-    { workspaceId: WorkspaceId('ws-default'), title: DEFAULT_WORKSPACE_DIRECTORY, path: 'C:\\Users\\demo\\Documents\\deepseek-harness\\default-workspace', sessionIds: [defaultId], createdAt: '', updatedAt: '' },
-    { workspaceId: WorkspaceId('ws-a'), title: 'app', path: 'E:\\work\\frontend\\app', sessionIds: [dupAId], createdAt: '', updatedAt: '' },
-    { workspaceId: WorkspaceId('ws-b'), title: 'app', path: 'E:\\work\\backend\\app', sessionIds: [dupBId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-renamed'), defaultEnvironmentId: 'env-renamed' as EnvironmentId, title: 'DSH Supermesh', path: 'E:\\projects\\dsh-supermesh', sessionIds: [renamedId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-default'), defaultEnvironmentId: 'env-default' as EnvironmentId, title: DEFAULT_WORKSPACE_DIRECTORY, path: 'C:\\Users\\demo\\Documents\\deepseek-harness\\default-workspace', sessionIds: [defaultId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-a'), defaultEnvironmentId: 'env-a' as EnvironmentId, title: 'app', path: 'E:\\work\\frontend\\app', sessionIds: [dupAId], createdAt: '', updatedAt: '' },
+    { workspaceId: WorkspaceId('ws-b'), defaultEnvironmentId: 'env-b' as EnvironmentId, title: 'app', path: 'E:\\work\\backend\\app', sessionIds: [dupBId], createdAt: '', updatedAt: '' },
   ]
   const row = (id: SessionId, cwd?: string): SessionSummary => ({
     id,

@@ -1,7 +1,7 @@
 {
   "name": "dsh-recent",
   "type": "module",
-  "version": "0.1.9",
+  "version": "0.2.0",
   "packageManager": "pnpm@11.15.1",
   "description": "Recent sessions at the top of the DSH workspace list with independent pins and native session actions.",
   "author": "Hairy <wwu710632@gmail.com>",
@@ -63,7 +63,7 @@
   },
   "engines": {
     "node": "^24.22.3 || >=26.13.1",
-    "dsh": "^0.3.0-alpha.1"
+    "dsh": "^0.4.0-rc.1"
   },
   "scripts": {
     "build": "tsdown",
@@ -79,20 +79,20 @@
     "test:e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "^4.2.0-alpha.4",
-    "@deepseek-ai/dsh-api-session-controller": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-api-workspace-controller": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-locale": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-context-menu": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-layout": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-renderer": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-session": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-session-status": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-client-ui-workspace": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-session": "^0.3.0-alpha.1",
-    "@deepseek-ai/dsh-session-projection": "^0.3.0-alpha.1",
+    "@deepseek-ai/cordis": "^4.3.0",
+    "@deepseek-ai/dsh-api-session-controller": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-api-workspace-controller": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-locale": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-context-menu": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-layout": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-primitives": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-renderer": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-session-status": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-slots": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-client-ui-workspace": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session": "^0.4.0-rc.1",
+    "@deepseek-ai/dsh-session-projection": "^0.4.0-rc.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { EnvironmentId } from '@deepseek-ai/dsh-workspace'
 import type { RecentGroupProps } from '../src/client/types'
 import { SessionId } from '@deepseek-ai/dsh-session/types'
 import { WorkspaceId } from '@deepseek-ai/dsh-workspace'
@@ -51,7 +52,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     projectionsBySession: {},
   }
   const workspace: WorkspaceSnapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [], phase: 'ready', state: 'idle', error: null }
-  const automatic = { workspaceId: WorkspaceId('auto'), title: 'Renamed', path: '/workspace', sessionIds: [id], createdAt: '', updatedAt: '' }
+  const automatic = { workspaceId: WorkspaceId('auto'), defaultEnvironmentId: 'env-auto' as EnvironmentId, title: 'Renamed', path: '/workspace', sessionIds: [id], createdAt: '', updatedAt: '' }
   const removeStyles = mountRecentStyles()
   const localeSnapshot = { active: 'en' }
   const open = vi.fn()
@@ -130,7 +131,7 @@ it('renders first, opens or starts a session, reflects selection and unmounts cl
     expect(document.querySelector('.dsh-recent section')?.getAttribute('aria-label')).toBe('最近活动')
     localeSnapshot.active = 'en'
     expect(resolveDefault).not.toHaveBeenCalled()
-    const agent = { ...automatic, workspaceId: WorkspaceId('agent'), title: '代理工作区', path: 'C:\\custom\\.supermesh\\workspace' }
+    const agent = { ...automatic, workspaceId: WorkspaceId('agent'), defaultEnvironmentId: 'env-agent' as EnvironmentId, title: '代理工作区', path: 'C:\\custom\\.supermesh\\workspace' }
     const loaded = { ...props, useWorkspaces: selector => selector({ ...workspace, items: [automatic, { ...agent, sessionIds: [] }] }) } as RecentGroupProps
     await act(async () => root.render(<RecentGroup {...loaded} />))
     expect(resolveDefault).toHaveBeenCalledOnce()

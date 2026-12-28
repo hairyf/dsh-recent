@@ -12,7 +12,7 @@ declare module 'vitest/browser' {
   }
 }
 
-describe('recent on official DSH 0.3.0-alpha.1', () => {
+describe('recent on official DSH 0.4.0-rc.1', () => {
   let openedUrl = ''
 
   beforeAll(async () => {
@@ -67,6 +67,7 @@ describe('recent on official DSH 0.3.0-alpha.1', () => {
     expect(state.gap).toBe(2)
     expect(state.savedExpansion).toBe(true)
     expect(state.localPin).toBe(true)
+    expect(state.persistedPin).toBe(true)
     expect(state.styleTags).toBe(1)
     expect(await commands.getDshErrors()).toEqual([])
   })
